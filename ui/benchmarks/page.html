@@ -1,0 +1,51 @@
+<section id="catalog" class="catalog" aria-label="Benchmark actions">
+  <button class="secondary" data-suite="pace">PACE</button>
+  <button class="secondary" data-suite="api-compatibility">Compatibility</button>
+  <button class="primary" id="newRun"><i data-icon="plus"></i>New</button>
+</section>
+
+<section class="panel" id="runPanel">
+  <div class="panel-head">
+    <h2>Runs</h2>
+    <div class="run-list-controls">
+      <input id="runSearch" type="search" placeholder="Filter…" aria-label="Filter runs">
+      <label><input type="checkbox" id="includeArchived">Archived</label>
+      <button class="ghost" id="refreshRuns">Refresh</button>
+    </div>
+  </div>
+  <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="none"><button data-run-sort="suiteName">Suite<span></span></button></th><th aria-sort="none"><button data-run-sort="model">Model<span></span></button></th><th aria-sort="none"><button data-run-sort="status">State<span></span></button></th><th aria-sort="descending"><button data-run-sort="time">Time<span>↓</span></button></th><th>Actions</th></tr></thead><tbody id="runs"><tr><td class="empty" colspan="5">Loading…</td></tr></tbody></table></div><nav class="data-pager" id="runPager" aria-label="Run pages"></nav>
+</section>
+
+<section id="detail" class="detail hidden">
+  <div class="detail-nav">
+    <a class="back-link" href="/benchmarks">← Runs</a>
+    <button class="ghost" id="refreshRun">Refresh run</button>
+  </div>
+  <div class="run-hero">
+    <div><span id="runSuite"></span><h2 id="runModel"></h2><p id="runId"></p></div>
+    <span class="status" id="runStatus"></span>
+  </div>
+  <div class="detail-actions">
+    <button class="secondary" id="rerunRun">Run again</button>
+    <button class="secondary" id="archiveRun">Archive</button>
+  </div>
+  <div class="progress"><span id="progressBar"></span></div>
+  <p id="progressLabel"></p>
+  <p id="pollNotice" class="poll-notice" hidden></p>
+  <div id="runSummary" class="summary"></div>
+  <h3>Normalized configuration</h3>
+  <pre id="runConfig"></pre>
+  <h3>Result</h3>
+  <pre id="runResult"></pre>
+</section>
+
+<dialog id="runDialog">
+  <form method="dialog">
+    <div class="dialog-head"><h2>New run</h2><button value="cancel" class="icon-button" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></div>
+    <label>Suite<select id="suite"><option value="pace">PACE · one sample</option><option value="api-compatibility">API compatibility</option></select></label>
+    <label>Model<select id="model"><option>Loading…</option></select></label>
+    <label id="promptField">Prompt<textarea id="prompt">Reply with the word PACE.</textarea></label>
+    <p class="cost-note">Runs send billable requests.</p>
+    <menu><button value="cancel" class="secondary">Cancel</button><button value="default" id="startRun" class="primary">Start</button></menu>
+  </form>
+</dialog>

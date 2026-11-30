@@ -1,0 +1,46 @@
+//! Translate a canonical request into the exact wire shape each upstream expects.
+
+mod anthropic;
+pub(crate) mod anthropic_cache;
+pub(crate) mod anthropic_chat;
+pub(crate) mod anthropic_response;
+mod bedrock;
+mod credentials;
+mod dispatch;
+mod elevenlabs;
+mod fal_media;
+mod gemini;
+mod gemini_chat;
+pub(crate) mod gemini_embeddings;
+pub(crate) mod gemini_image_input;
+mod gemini_schema;
+mod ideogram;
+mod ideogram_offline;
+mod image_options;
+mod jpeg_container;
+mod jpeg_mpf;
+mod media_multipart;
+mod messages;
+mod minimax;
+mod openai;
+mod openai_images;
+mod output_limits;
+mod seedream;
+
+pub(crate) use anthropic::*;
+pub(crate) use bedrock::*;
+pub use credentials::*;
+pub use dispatch::*;
+pub(crate) use elevenlabs::*;
+pub(crate) use fal_media::*;
+pub use gemini::*;
+pub(crate) use ideogram::*;
+pub(crate) use ideogram_offline::*;
+pub use image_options::*;
+pub use media_multipart::prepare_media_multipart;
+pub use messages::*;
+pub use openai::*;
+pub(crate) use openai_images::openai_image_catalog;
+pub use openai_images::prepare_openai_image;
+pub use output_limits::*;
+pub(crate) use seedream::*;

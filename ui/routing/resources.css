@@ -1,0 +1,44 @@
+.route-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.route-panel-title .button { min-height: 30px; padding: 0 9px; font-size: 10.5px; white-space: nowrap; }
+.route-panel-actions { display: flex; gap: 5px; }
+.route-form .field-label { color: var(--muted); font-size: 11px; font-weight: 780; }
+.route-form footer { margin-top: 4px; }
+.resource-dialog { width: min(1040px, calc(100vw - 28px)); max-height: calc(100vh - 40px); padding: 0; overflow: auto; border: 1px solid var(--line-hot); border-radius: 15px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.resource-dialog::backdrop, .resource-form-dialog::backdrop { background: rgb(0 5 10 / 72%); backdrop-filter: blur(5px); }
+.resource-dialog > header { position: sticky; z-index: 2; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); background: rgb(10 22 33 / 96%); }
+.resource-dialog h2, .resource-dialog h3, .resource-form-dialog h2 { margin: 0; }
+.resource-dialog h2 { font-size: 17px; }
+.resource-columns { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; padding: 16px; }
+.resource-columns > section { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.resource-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.resource-section-head h3 { font-size: 13px; }
+.resource-section-head p { margin: 3px 0 0; color: var(--quiet); font-size: 10.5px; }
+.resource-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.resource-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.resource-copy { display: grid; min-width: 0; gap: 3px; flex: 1; }
+.resource-copy strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.resource-copy span { color: var(--quiet); font-size: 10.5px; }
+.resource-actions { display: flex; flex: none; gap: 5px; }
+.resource-actions .button { min-height: 32px; padding: 0 10px; font-size: 10.5px; white-space: nowrap; }
+.resource-actions .danger { color: var(--danger); }
+.resource-form-dialog { width: min(560px, calc(100vw - 28px)); padding: 0; border: 1px solid var(--line-hot); border-radius: 15px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.resource-form-dialog form { display: grid; gap: 13px; padding: 19px; }
+.resource-form-dialog header, .resource-form-dialog footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.resource-form-dialog footer { justify-content: flex-end; margin-top: 4px; }
+.resource-form-dialog label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 780; }
+.resource-form-dialog input:not([type="checkbox"]), .resource-form-dialog select { width: 100%; height: 40px; padding: 0 10px; }
+.resource-form-dialog textarea { width: 100%; padding: 10px; resize: vertical; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.check-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.check-grid label, .resource-form-dialog .check-line { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; }
+.check-grid input, .check-line input { width: 18px; height: 18px; accent-color: var(--accent); }
+.deployment-edit-dialog { width: min(680px, calc(100vw - 28px)); }
+@media (max-width: 780px) {
+  .resource-columns { grid-template-columns: 1fr; }
+  .resource-row, .resource-section-head { align-items: stretch; flex-direction: column; }
+  .resource-actions { flex-wrap: wrap; }
+  .resource-actions .button { flex: 1; }
+  .check-grid, .resource-form-dialog .form-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .resource-dialog, .resource-form-dialog { width: 100vw; max-height: 100dvh; border: 0; border-radius: 0; }
+}

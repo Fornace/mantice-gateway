@@ -1,0 +1,25 @@
+services:
+  mantice:
+    build: .
+    image: ghcr.io/fornace/mantice-gateway:latest
+    container_name: mantice
+    restart: unless-stopped
+    ports:
+      - "${MANTICE_PORT:-8080}:8080"
+    environment:
+      BIND_ADDR: "0.0.0.0:8080"
+      WORKERS: "64"
+      WORKER_QUEUE_CAPACITY: "256"
+      DATABASE_PATH: "/data/gateway.db"
+      MANTICE_BATCH_FILES_DIR: "/data/batch-files"
+      MANTICE_ALLOW_FRESH_INSTALL: "1"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    volumes:
+      - mantice_data:/data
+
+volumes:
+  mantice_data:

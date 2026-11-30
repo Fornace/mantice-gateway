@@ -1,0 +1,151 @@
+<template id="pageActions">
+  <button class="icon-button" id="refreshButton" aria-label="Refresh" title="Refresh">
+    <i data-icon="refresh" data-icon-class="icon"></i>
+  </button>
+</template>
+
+<section class="page active" id="dashboardPage" data-page="dashboard">
+  <div class="metrics compact-metrics">
+    <article class="metric"><div class="metric-head"><span>Requests</span><span class="metric-icon"><i data-icon="arrow"></i></span></div><div class="metric-value" id="metricRequests">…</div><div class="metric-note" id="metricUptime"></div></article>
+    <article class="metric"><div class="metric-head"><span>Success</span><span class="metric-icon"><i data-icon="check"></i></span></div><div class="metric-value" id="metricSuccess">…</div><div class="metric-note" id="metricFailures"></div></article>
+    <article class="metric"><div class="metric-head"><span>Tokens</span><span class="metric-icon"><i data-icon="coins"></i></span></div><div class="metric-value" id="metricTokens">…</div><div class="metric-note" id="metricTokenMix"></div></article>
+    <article class="metric"><div class="metric-head"><span>Latency</span><span class="metric-icon"><i data-icon="timer"></i></span></div><div class="metric-value" id="metricLatency">…</div><div class="metric-note" id="metricInflight"></div></article>
+  </div>
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-head"><h2>Providers</h2><button class="ghost" id="discoverButton">Discover</button></div>
+      <div class="panel-body table-wrap"><table><thead><tr><th>Provider</th><th>Status</th><th>Protocol</th><th>Models</th><th>Latency</th></tr></thead><tbody id="dashboardProviders"><tr><td colspan="5" class="empty">No providers loaded</td></tr></tbody></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Traffic</h2></div>
+      <div class="panel-body"><div class="stack" id="dashboardTraffic"><div class="empty">No traffic yet</div></div></div>
+    </section>
+  </div>
+</section>
+
+<section class="page" id="playgroundPage" data-page="playground">
+  <div class="playground-toolbar">
+    <div class="mode-control" role="tablist" aria-label="Playground mode">
+      <button type="button" class="mode-tab active" data-playground-mode="chat" role="tab" aria-selected="true">Chat</button>
+      <button type="button" class="mode-tab" data-playground-mode="builder" role="tab" aria-selected="false">API Console</button>
+      <span id="playgroundModeLabel" hidden>Conversation</span>
+      <select id="playgroundMode" aria-label="Playground mode" hidden><option value="chat">Chat</option><option value="builder">API Console</option></select>
+    </div>
+  </div>
+  <div class="playground-layout">
+    <section class="chat-shell active" id="chatWorkspace">
+      <div class="play-card chat-workspace">
+        <div class="play-card-head chat-head"><div><h2>Chat</h2><p id="chatRouteSummary">Choose a model</p></div><button class="ghost" id="chatClear">New</button></div>
+        <div class="chat-transcript" id="chatTranscript" aria-live="polite"></div>
+        <div class="chat-stats"><span id="chatPhase">Ready</span><span>Latency <strong id="chatStatLatency">—</strong></span><span>TTFT <strong id="chatStatTtft">—</strong></span><span>Output <strong id="chatStatTokens">—</strong></span><span>Speed <strong id="chatStatSpeed">—</strong></span></div>
+        <div class="chat-composer"><textarea id="chatInput" placeholder="Message…"></textarea><button class="primary" id="chatSend">Send</button></div>
+      </div>
+      <aside class="play-card chat-settings">
+        <div class="play-card-head"><h2>Model</h2></div>
+        <div class="chat-settings-body">
+          <label>Model<select id="chatModel"><option value="openai/default">Loading…</option></select></label>
+          <label>API<select id="chatApi"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="anthropic">Anthropic Messages</option></select><small id="chatApiEvidence"></small></label>
+          <label>System<textarea id="chatSystem" placeholder="Optional instructions"></textarea></label>
+          <div class="control-row"><label>Output tokens<input id="chatMaxTokens" type="number" min="1" placeholder="Provider default"></label><label>Temperature<input id="chatTemperature" type="number" min="0" max="2" step="0.1" value="0.7"></label></div>
+          <label class="toggle-line"><span><strong>Streaming</strong><small id="streamEvidence"></small></span><span class="toggle"><input id="chatStream" type="checkbox" checked><span></span></span></label>
+          <details class="compatibility-details"><summary>Compatibility <span id="compatibilitySummary"></span></summary><div id="capabilityMatrix"></div><button class="secondary" id="probeModel">Verify</button></details>
+        </div>
+      </aside>
+    </section>
+    <section class="play-card" id="builderWorkspace">
+      <div class="play-card-head"><h2>Request</h2><span class="chip" id="configStatus">Offline</span></div>
+      <div class="play-card-body">
+        <div class="form-grid">
+          <div class="field"><label for="providerSelect">Provider</label><select id="providerSelect"><option value="">Auto route</option></select></div>
+          <div class="field"><label for="modelSelect">Model</label><select id="modelSelect"><option value="openai/default">openai/default</option></select></div>
+          <div class="field wide"><div class="provider-config" id="providerConfig"></div></div>
+          <div class="field"><label for="apiFormat">API</label><select id="apiFormat"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="anthropic">Anthropic Messages</option></select></div>
+          <div class="field"><label for="responseFormat">Format</label><select id="responseFormat"><option value="text">Text</option><option value="json_object">JSON</option></select></div>
+          <div class="field wide"><label for="systemPrompt">System</label><textarea id="systemPrompt" class="short" placeholder="Optional instructions"></textarea></div>
+          <div class="field wide"><label for="prompt">Prompt</label><textarea id="prompt">Explain how a resilient multi-provider LLM gateway handles failover in three concise bullets.</textarea></div>
+          <details class="advanced">
+            <summary>Advanced</summary>
+            <div class="advanced-grid">
+              <div class="field"><label for="temperature">Temperature <span id="temperatureLabel">0.7</span></label><div class="range-line"><input id="temperature" type="range" min="0" max="2" step="0.1" value="0.7"><input id="temperatureNumber" type="number" min="0" max="2" step="0.1" value="0.7"></div></div>
+              <div class="field"><label for="top_p">Top P <span id="topPLabel">1.0</span></label><div class="range-line"><input id="top_p" type="range" min="0" max="1" step="0.05" value="1"><input id="topPNumber" type="number" min="0" max="1" step="0.05" value="1"></div></div>
+              <div class="field"><label for="max_tokens">Max tokens</label><input id="max_tokens" type="number" min="1" step="1" placeholder="Provider default"></div>
+              <div class="field"><label for="seed">Seed</label><input id="seed" type="number" step="1" placeholder="Random"></div>
+              <div class="field"><label for="frequencyPenalty">Frequency penalty</label><input id="frequencyPenalty" type="number" min="-2" max="2" step="0.1" value="0"></div>
+              <div class="field"><label for="presencePenalty">Presence penalty</label><input id="presencePenalty" type="number" min="-2" max="2" step="0.1" value="0"></div>
+              <div class="field"><label for="stopSequence">Stop</label><input id="stopSequence" placeholder="END"></div>
+              <div class="field"><label for="stream">Streaming</label><div class="toggle-line"><span>Stream</span><label class="toggle"><input id="stream" type="checkbox"><span></span></label></div></div>
+            </div>
+          </details>
+        </div>
+        <div class="run-row"><button class="primary" id="runButton">Run</button><button class="secondary" id="paceButton">PACE ×1</button></div>
+      </div>
+    </section>
+    <section class="play-card response-card" id="responseWorkspace">
+      <div class="play-card-head"><h2>Response</h2><div class="response-tools"><button class="icon-button" id="copyResponse" title="Copy">⧉</button><button class="icon-button" id="clearResponse" title="Clear">×</button></div></div>
+      <div class="response-meta"><span class="chip" id="responseStatus">Ready</span><span class="chip" id="responseTime">…</span><span class="chip" id="responseModel">No model</span></div>
+      <div class="response-stats"><article><span>Latency</span><strong id="statLatency">—</strong></article><article><span>TTFT</span><strong id="statTtft">—</strong></article><article><span>Output</span><strong id="statTokens">—</strong></article><article><span>Speed</span><strong id="statSpeed">—</strong></article></div>
+      <pre class="response" id="output">Run a request to see the response.</pre>
+      <details class="request-preview"><summary>Request preview</summary><pre id="requestPreview">{}</pre></details>
+    </section>
+  </div>
+</section>
+
+<section class="page" id="providersPage" data-page="providers">
+  <section class="panel">
+    <div class="panel-head"><h2>Providers</h2><div class="panel-actions"><input id="providerSearch" type="search" placeholder="Filter…" aria-label="Filter providers"><span class="chip" id="providerSummary"></span><button class="button" id="providersDiscoverButton"><i data-icon="refresh"></i>Discover</button><button class="ghost" id="addProviderButton"><i data-icon="plus"></i>Add</button></div></div>
+    <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="none"><button data-provider-sort="name">Provider<span></span></button></th><th aria-sort="none"><button data-provider-sort="stateRank">Status<span></span></button></th><th aria-sort="none"><button data-provider-sort="protocol">Protocol<span></span></button></th><th>Base URL</th><th>Auth</th><th class="num" aria-sort="none"><button data-provider-sort="count">Deployments<span></span></button></th><th class="num" aria-sort="descending"><button data-provider-sort="requests">Requests<span>↓</span></button></th><th class="num" aria-sort="none"><button data-provider-sort="latency">Latency<span></span></button></th><th class="col-actions" aria-label="Actions"></th></tr></thead><tbody id="providerTable"><tr><td colspan="9" class="empty">No providers loaded</td></tr></tbody></table></div><nav class="data-pager" id="providerPager" aria-label="Provider pages"></nav>
+  </section>
+  <section class="panel adapter-panel" id="adapterPanel">
+    <div class="panel-head"><h2>Adapters</h2><div class="data-toolbar"><input id="adapterSearch" type="search" placeholder="Filter…" aria-label="Filter adapters"><span class="chip" id="adapterSummary">0 ready</span></div></div>
+    <div class="adapter-notice" id="modelAdaptersNotice" hidden></div>
+    <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="ascending"><button data-adapter-sort="model">Model<span>↑</span></button></th><th aria-sort="none"><button data-adapter-sort="providerLabel">Provider<span></span></button></th><th aria-sort="none"><button data-adapter-sort="statusRank">Adapter<span></span></button></th><th aria-sort="none"><button data-adapter-sort="generatedAt">Last test<span></span></button></th><th class="col-actions">Action</th></tr></thead><tbody id="modelAdapters"><tr><td colspan="5" class="empty">No registered models</td></tr></tbody></table></div><nav class="data-pager" id="adapterPager" aria-label="Adapter pages"></nav>
+  </section>
+  <section class="panel inventory-panel">
+    <div class="panel-head"><h2>Inventory</h2><div class="data-toolbar"><input id="inventorySearch" type="search" placeholder="Filter…" aria-label="Filter inventory"><select id="inventoryKind" aria-label="Inventory type"><option value="all">All types</option><option value="Deployment">Deployments</option><option value="Group">Groups</option><option value="Alias">Aliases</option><option value="Failover">Failovers</option><option value="Discovery">Discovery</option></select><span class="chip" id="inventorySummary"></span></div></div>
+    <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="none"><button data-inventory-sort="kind">Type<span></span></button></th><th aria-sort="ascending"><button data-inventory-sort="name">Name<span>↑</span></button></th><th aria-sort="none"><button data-inventory-sort="state">State<span></span></button></th></tr></thead><tbody id="inventoryTable"><tr><td class="empty" colspan="3">Loading…</td></tr></tbody></table></div><nav class="data-pager" id="inventoryPager" aria-label="Inventory pages"></nav>
+  </section>
+</section>
+
+<section class="page" id="statisticsPage" data-page="statistics">
+  <div class="stats-toolbar">
+    <div class="stats-range" id="statsRange" role="group" aria-label="Time range" data-testid="stats-range">
+      <button type="button" data-stats-range="15m" aria-pressed="true">15m</button>
+      <button type="button" data-stats-range="1h" aria-pressed="false">1h</button>
+      <button type="button" data-stats-range="6h" aria-pressed="false">6h</button>
+      <button type="button" data-stats-range="24h" aria-pressed="false">24h</button>
+      <button type="button" data-stats-range="7d" aria-pressed="false">7d</button>
+      <button type="button" data-stats-range="all" aria-pressed="false">All</button>
+    </div>
+    <div class="stats-tabs" role="tablist" aria-label="Statistics views">
+      <button type="button" role="tab" data-stats-tab="operations" aria-selected="true">Operations</button>
+      <button type="button" role="tab" data-stats-tab="models" aria-selected="false">Models</button>
+    </div>
+    <span class="stats-range-meta" id="statsRangeMeta" aria-live="polite"></span>
+  </div>
+
+  <div data-stats-panel="operations">
+    <div class="metrics compact-metrics" data-testid="stats-window">
+      <article class="metric"><div class="metric-head"><span>Requests</span><span class="metric-icon"><i data-icon="arrow"></i></span></div><div class="metric-value" id="rangeRequests">…</div><div class="metric-note" id="rangeRequestsNote"></div></article>
+      <article class="metric"><div class="metric-head"><span>Success</span><span class="metric-icon"><i data-icon="check"></i></span></div><div class="metric-value" id="rangeSuccessRate">…</div><div class="metric-note" id="rangeSuccessNote"></div></article>
+      <article class="metric"><div class="metric-head"><span>Latency</span><span class="metric-icon"><i data-icon="timer"></i></span></div><div class="metric-value" id="rangeLatency">…</div><div class="metric-note" id="rangeLatencyNote"></div></article>
+      <article class="metric"><div class="metric-head"><span>Tokens</span><span class="metric-icon"><i data-icon="coins"></i></span></div><div class="metric-value" id="rangeTokens">…</div><div class="metric-note" id="rangeTokensNote"></div></article>
+    </div>
+    <section class="panel stats-activity-panel">
+      <div class="panel-head"><h2>Activity</h2><div class="data-toolbar"><input id="statsActivitySearch" type="search" placeholder="Filter…" aria-label="Filter activity"><select id="statsActivityKind" aria-label="Activity type"><option value="all">All types</option><option value="Provider">Providers</option><option value="Route">Routes</option><option value="Deployment">Deployments</option></select></div></div>
+      <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="none"><button data-stats-activity-sort="kind">Type<span></span></button></th><th aria-sort="none"><button data-stats-activity-sort="name">Name<span></span></button></th><th class="num" aria-sort="descending"><button data-stats-activity-sort="requests">Requests<span>↓</span></button></th><th class="num" aria-sort="none"><button data-stats-activity-sort="share">Share<span></span></button></th></tr></thead><tbody id="statsActivityBody"><tr><td class="empty" colspan="4">Loading…</td></tr></tbody></table></div><nav class="data-pager" id="statsActivityPager" aria-label="Activity pages"></nav>
+    </section>
+    <section class="panel quarantine-panel" data-testid="stats-quarantines">
+      <div class="panel-head"><h2>Quarantines</h2><span class="now-badge" id="quarantinePolicy"></span></div>
+      <div class="data-table-scroll"><table class="data-table"><thead><tr><th>Provider</th><th>Failure</th><th>Reason</th><th class="num">Retry</th></tr></thead><tbody id="currentQuarantines"><tr><td class="empty" colspan="4">Loading…</td></tr></tbody></table></div><nav class="data-pager" id="quarantinePager" aria-label="Quarantine pages"></nav>
+    </section>
+  </div>
+
+  <div data-stats-panel="models" hidden>
+    <section class="model-benchmark-grid" id="modelBenchmarks" aria-label="Model benchmarks"></section>
+    <section class="panel model-stats-panel">
+      <div class="panel-head"><h2>Models</h2><span class="now-badge" id="modelStatsSummary"></span></div>
+      <div class="model-toolbar"><input id="modelStatsSearch" type="search" placeholder="Filter…" aria-label="Filter model statistics"><select id="modelStatsScope" aria-label="Model scope"><option value="active">Active in window</option><option value="public">Public routes</option><option value="all">All deployments</option></select></div>
+      <div class="data-table-scroll"><table class="data-table model-stats-table"><thead><tr><th aria-sort="none"><button data-model-sort="model_group">Route<span></span></button></th><th aria-sort="none"><button data-model-sort="upstream_model">Model<span></span></button></th><th>Reasoning</th><th>Context / output</th><th>Economics</th><th class="num" aria-sort="descending"><button data-model-sort="requests">Requests<span>↓</span></button></th><th class="num" aria-sort="none"><button data-model-sort="throughput">Speed<span></span></button></th></tr></thead><tbody id="modelStatsBody"><tr><td colspan="7">Open this tab to load model facts.</td></tr></tbody></table></div><nav class="data-pager" id="modelStatsPager" aria-label="Model pages"></nav>
+    </section>
+  </div>
+</section>

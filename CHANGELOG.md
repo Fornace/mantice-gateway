@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to Mantice are documented in this file.
+
+## [0.1.0] - 2026-11-30
+
+### Added
+
+- Initial public open-source release of Mantice, a dependency-free Rust AI gateway linking only system `libcurl` and `libsqlite3`.
+- Zero-config fresh-install flow with browser-based `/setup` admin account creation, SQLite bootstrap, and 3-step guided onboarding strip.
+- Consolidated 4-space operations console (**Routes**, **Providers**, **Access**, **Activity**) plus secondary **Topology** canvas.
+- Unified Route Inspector Drawer for atomic route creation, live renaming (with automatic destination, alias, and fallback rewrites), enable/disable toggles, safe deletion, destination management, aliases, failover chains, and inline route testing.
+- OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`, `/v1/embeddings`, `/v1/images/*`, `/v1/audio/*`, `/v1/batches`) and Anthropic-compatible (`/v1/messages`) request translation and streaming failover.
+- Official multi-stage `Dockerfile`, `docker-compose.yml`, and GitHub Container Registry (`ghcr.io/fornace/mantice-gateway`) publishing workflow.

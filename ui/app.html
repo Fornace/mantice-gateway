@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d10">
+  <title>Mantice</title>
+  <link rel="stylesheet" href="/ui/shared/tokens.css">
+  <link rel="stylesheet" href="/ui/shared/shell.css">
+  <link rel="stylesheet" href="/ui/shared/data-table.css">
+  <link rel="stylesheet" href="/ui/console/console.css">
+  <link rel="stylesheet" href="/ui/routing/routing.css">
+  <link rel="stylesheet" href="/ui/routing/arena.css">
+  <link rel="stylesheet" href="/ui/routing/resources.css">
+  <link rel="stylesheet" href="/ui/groups/groups.css">
+  <link rel="stylesheet" href="/ui/users/users.css">
+  <link rel="stylesheet" href="/ui/usage/usage.css">
+  <link rel="stylesheet" href="/ui/benchmarks/benchmarks.css">
+  <!-- plugin-head -->
+  <script type="module" src="/ui/shared/app-shell.js"></script>
+  <script type="module" src="/ui/shared/router.js"></script>
+</head>
+<body data-page="app">
+  <aside id="shellSidebar" class="sidebar"></aside>
+
+  <main class="content">
+    <header id="shellTopbar" class="topbar">
+      <span class="topbar-title" id="currentTitle"></span>
+      <div class="topbar-actions">
+        <button class="build-update" id="buildUpdate" hidden>Update available, reload</button>
+        <span class="page-actions" id="pageActionsSlot"></span>
+        <span class="session-actions" id="sessionActions"></span>
+      </div>
+    </header>
+    <div id="view" class="view-outlet"></div>
+  </main>
+
+  <nav id="shellMobile" class="mobile-menu" aria-label="Mobile navigation"></nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

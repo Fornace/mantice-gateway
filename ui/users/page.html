@@ -1,0 +1,84 @@
+<template id="pageActions">
+  <span class="conn"><span class="status-light" id="connectionLight"></span><span id="connectionLabel">Connecting</span></span>
+  <button class="primary" id="addUserButton" type="button"><i data-icon="plus"></i>Add user</button>
+  <button class="icon-button" id="refreshButton" type="button" aria-label="Refresh" title="Refresh">
+    <i data-icon="refresh" data-icon-class="icon"></i>
+  </button>
+</template>
+
+<div class="users-page">
+<section class="toolbar" aria-label="User controls">
+  <div class="ranges" id="rangeButtons" role="group" aria-label="Time range">
+    <button type="button" data-range="15m">15m</button><button type="button" data-range="1h">1h</button>
+    <button type="button" data-range="6h">6h</button><button type="button" data-range="24h">24h</button>
+    <button type="button" data-range="7d">7d</button><button type="button" data-range="all">All</button>
+  </div>
+  <div class="endpoint-chip" style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);font-size:12px;">
+    <span style="color:var(--muted);">Endpoint</span>
+    <code id="gatewayBaseUrl" style="font-family:var(--mono);color:var(--text);">/v1</code>
+    <button type="button" class="secondary" id="copyBaseUrlBtn" style="height:26px;padding:0 9px;font-size:11.5px;">Copy</button>
+  </div>
+</section>
+
+<section class="metrics compact-metrics" aria-label="Attribution summary">
+  <article class="metric"><div class="metric-head"><i data-icon="statistics"></i><span>Requests</span></div><div class="metric-value" id="metricRequests">...</div></article>
+  <article class="metric"><div class="metric-head"><i data-icon="key"></i><span>Active keys</span></div><div class="metric-value" id="metricActive">...</div></article>
+  <article class="metric"><div class="metric-head"><i data-icon="coins"></i><span>Cost</span></div><div class="metric-value" id="metricCost">...</div></article>
+  <article class="metric"><div class="metric-head"><i data-icon="alert"></i><span>Circuit opens</span></div><div class="metric-value" id="metricCircuits">...</div></article>
+</section>
+<p class="notice" id="coverageNotice" hidden></p>
+
+<div class="users-tabs" role="tablist" aria-label="User management">
+  <button id="accountsTab" type="button" role="tab" data-users-tab="accounts" aria-controls="accountsPanel" aria-selected="true"><i data-icon="users"></i>Accounts<span id="resultMeta" class="tab-count"></span></button>
+  <button id="groupsTab" type="button" role="tab" data-users-tab="groups" aria-controls="groupsPanel" aria-selected="false" tabindex="-1"><i data-icon="layers"></i>Access groups<span id="groupMeta" class="tab-count"></span></button>
+  <button id="circuitsTab" type="button" role="tab" data-users-tab="circuits" aria-controls="circuitsPanel" aria-selected="false" tabindex="-1"><i data-icon="alert"></i>Circuits<span id="circuitMeta" class="tab-count"></span></button>
+</div>
+<section class="panel accounts-panel" id="accountsPanel" data-users-panel="accounts" role="tabpanel" aria-labelledby="accountsTab">
+  <header class="panel-head account-controls">
+    <label class="search"><i data-icon="search"></i><span class="sr-only">Search users and keys</span><input id="searchInput" type="search" placeholder="Search users or keys"></label>
+    <span class="filtered-meta" id="filteredMeta" aria-live="polite"></span>
+    <select id="userSort" aria-label="Sort users"><option value="requests">Most requests</option><option value="spend">Highest cost</option><option value="tokensCount">Most keys</option><option value="name">Name</option></select>
+  </header>
+  <div class="account-columns" aria-hidden="true"><span>Account</span><span>Access</span><span>Requests</span><span>Success</span><span>Tokens</span><span>Cost</span><span></span></div>
+  <div class="user-list" id="userList" data-testid="user-list"></div>
+  <nav class="data-pager" id="userPager" data-users-pager aria-label="User pages"></nav>
+</section>
+<section class="panel" id="groupsPanel" data-users-panel="groups" role="tabpanel" aria-labelledby="groupsTab" hidden>
+  <header class="panel-head"><h2>Access groups</h2><button class="secondary" id="addGroupButton" type="button"><i data-icon="plus"></i>Add group</button></header>
+  <div class="group-list" id="groupList"></div>
+  <nav class="data-pager" id="groupPager" data-users-pager aria-label="Group pages"></nav>
+</section>
+<section class="panel circuit-panel" id="circuitsPanel" data-users-panel="circuits" role="tabpanel" aria-labelledby="circuitsTab" hidden>
+  <header class="panel-head"><h2>Circuit opens</h2><span class="chip">Newest 100</span></header>
+  <div class="table-wrap"><table><thead><tr><th>Time</th><th>User / key</th><th>Route</th><th>Provider</th><th>Reason</th></tr></thead><tbody id="circuitRows"></tbody></table></div>
+  <nav class="data-pager" id="circuitPager" data-users-pager aria-label="Circuit pages"></nav>
+</section>
+
+<dialog id="userDialog" class="manage-dialog" aria-labelledby="userDialogTitle"><form id="userForm">
+  <header><h2 id="userDialogTitle">Add user</h2><button type="button" class="icon-button" data-close-dialog="userDialog" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></header>
+  <input id="userOriginalId" type="hidden"><label>User ID<input id="userId" required name="id" maxlength="120" pattern="[A-Za-z0-9._\-]+" autocomplete="off"></label>
+  <label>Name<input id="userName" required name="name" maxlength="100" autocomplete="name"></label><label>Plan<input id="userPlan" required name="plan" maxlength="120" pattern="[A-Za-z0-9._\-]+" autocomplete="off"></label>
+  <label>Access group<select id="userGroup" name="group_id"></select></label><menu><button type="button" class="secondary" data-close-dialog="userDialog">Cancel</button><button class="primary" type="submit">Save</button></menu>
+</form></dialog>
+
+<dialog id="groupDialog" class="manage-dialog" aria-labelledby="groupDialogTitle"><form id="groupForm">
+  <header><h2 id="groupDialogTitle">Add group</h2><button type="button" class="icon-button" data-close-dialog="groupDialog" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></header>
+  <input id="groupOriginalId" type="hidden"><label>Group ID<input id="groupId" required name="id" maxlength="120" pattern="[A-Za-z0-9._\-]+" autocomplete="off"></label>
+  <label>Name<input id="groupName" required name="name" maxlength="100"></label><label>Description<textarea id="groupDescription" name="description"></textarea></label>
+  <label>Allowed models<input id="groupModels" name="allowed_models" placeholder="Blank allows all"></label>
+  <div class="field-pair"><label>Budget USD<input id="groupBudget" name="max_budget_usd" type="number" min="0" step="0.01"></label><label>Budget window<select id="groupBudgetWindow" name="budget_window_seconds"><option value="0">Unlimited</option><option value="86400">1 day</option><option value="604800">7 days</option><option value="2592000">30 days</option></select></label></div>
+  <label>Request limit<input id="groupRequestLimit" name="request_limit" type="number" min="0" step="1"></label><label id="groupResetField" class="toggle-line" hidden><span>Reset spend and requests</span><span class="toggle"><input id="groupResetWindow" name="reset_window" type="checkbox"><span></span></span></label><menu><button type="button" class="secondary" data-close-dialog="groupDialog">Cancel</button><button class="primary" type="submit">Save</button></menu>
+</form></dialog>
+
+<dialog id="tokenDialog" class="manage-dialog" aria-labelledby="tokenDialogTitle"><form id="tokenForm">
+  <header><h2 id="tokenDialogTitle">New key</h2><button type="button" class="icon-button" data-close-dialog="tokenDialog" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></header>
+  <input id="tokenFingerprint" type="hidden"><label>User<select id="tokenUser" name="user_id" required></select></label><label>Label<input id="tokenLabel" name="label" required maxlength="120"></label>
+  <label>Allowed models<input id="tokenAllowedModels" name="allowed_models" placeholder="Blank allows all"></label>
+  <div class="field-pair"><label>Request limit<input id="tokenRequestLimit" name="request_limit" type="number" min="0" step="1"></label><label>Token limit<input id="tokenTokenLimit" name="token_limit" type="number" min="0" step="1"></label></div>
+  <div class="field-pair"><label>Quota window<select id="tokenWindowSeconds" name="window_seconds"></select></label><label>Budget USD<input id="tokenMaxBudgetUsd" name="max_budget_usd" type="number" min="0" step="0.01"></label></div>
+  <div class="field-pair"><label>Budget window<select id="tokenBudgetWindow" name="budget_window_seconds"></select></label><label>Expires<input id="tokenExpiresAt" name="expires_at" type="datetime-local"></label></div>
+  <label class="toggle-line"><span>Enabled</span><span class="toggle"><input id="tokenEnabled" name="enabled" type="checkbox"><span></span></span></label>
+  <div id="tokenResetFields" class="field-pair" hidden><label class="toggle-line"><span>Reset quota usage</span><span class="toggle"><input id="tokenResetQuotaWindow" name="reset_quota_window" type="checkbox"><span></span></span></label><label class="toggle-line"><span>Reset budget spend</span><span class="toggle"><input id="tokenResetBudgetWindow" name="reset_budget_window" type="checkbox"><span></span></span></label></div>
+  <output id="tokenReveal" class="token-reveal" hidden></output><menu><button type="button" class="secondary" data-close-dialog="tokenDialog">Close</button><button class="primary" id="tokenSubmit" type="submit">Issue</button></menu>
+</form></dialog>
+</div>

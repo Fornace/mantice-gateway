@@ -1,0 +1,147 @@
+/* Account overview, API key disclosure, access groups and diagnostics. */
+body:has([data-users-tab]) { background: var(--bg); }
+body:has([data-users-tab]) .brand-mark,
+body:has([data-users-tab]) .user-avatar { background: var(--accent); }
+body:has([data-users-tab]) .nav a.active { background: var(--surface-3); }
+.users-page .panel, .users-page .metric { background: var(--surface); box-shadow: none; }
+.users-page .toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.users-page .metrics { margin-bottom: 20px; }
+.users-page .metrics .metric { min-height: 96px; }
+.users-page .metric-head { justify-content: flex-start; }
+.users-page .metric-head .icon { color: var(--accent); }
+.users-page .metric-value { margin-top: 8px; font-size: 26px; }
+.users-page .notice { margin: 0 0 14px; color: var(--warn); font-size: 12px; }
+.users-page .users-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.users-page .users-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.users-page .users-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
+.users-page .users-tabs button:hover { color: var(--text); }
+.users-page .tab-count { font-size: 10.5px; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.users-page .account-controls { gap: 12px; padding: 14px 16px; }
+.users-page .search { position: relative; display: block; flex: 1; max-width: 380px; min-width: 0; }
+.users-page .search .icon { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--subtle); }
+.users-page .search input { padding-left: 34px; height: 36px; font-size: 12px; }
+.users-page .account-controls select { width: 154px; height: 36px; font-size: 11.5px; }
+.users-page .filtered-meta { flex: 1; font-size: 11px; color: var(--subtle); }
+.users-page .account-columns, .users-page .user-head { display: grid; grid-template-columns: minmax(210px, 2.2fr) minmax(100px, 1fr) minmax(66px, .65fr) minmax(60px, .6fr) minmax(84px, .8fr) minmax(74px, .7fr) 100px; gap: 12px; align-items: center; padding: 14px 16px; }
+.users-page .account-columns { padding-top: 10px; padding-bottom: 10px; color: var(--subtle); background: var(--surface-2); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+.users-page .account-columns > span:nth-child(n+3) { text-align: right; }
+.users-page .user-list { display: grid; }
+.users-page .user-card { border-top: 1px solid var(--border); min-width: 0; }
+.users-page .user-card > summary { list-style: none; cursor: pointer; }
+.users-page .user-card > summary::-webkit-details-marker { display: none; }
+.users-page .user-head:hover, .users-page .user-card[open] > .user-head { background: var(--surface-2); }
+.users-page .user-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.users-page .expand-icon { display: flex; color: var(--subtle); transform: rotate(-90deg); }
+.users-page .user-card[open] .expand-icon { transform: rotate(0); }
+.users-page .account-avatar { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 8px; background: var(--surface-3); color: var(--accent); font-size: 11px; font-weight: 750; }
+.users-page .user-title { min-width: 0; }
+.users-page .user-title strong, .users-page .user-title > span, .users-page .group-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.users-page .user-title strong { font-size: 12.5px; }
+.users-page .user-title > span, .users-page .group-name { margin-top: 3px; font-size: 10.5px; color: var(--subtle); }
+.users-page .user-access { min-width: 0; }
+.users-page .pill { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 10.5px; }
+.users-page .pill.warn, .users-page .usage-value.warn { color: var(--warn); }
+.users-page .usage-value { color: var(--text); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.users-page .usage-value.bad { color: var(--danger); }
+.users-page .user-actions, .users-page .key-actions, .users-page .group-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.users-page .row-action { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); }
+.users-page .row-action:hover { border-color: var(--border); background: var(--surface-3); color: var(--text); }
+.users-page .row-action.danger:hover { color: var(--danger); }
+.users-page .user-keys { display: grid; gap: 10px; padding: 14px 16px 16px 52px; border-top: 1px solid var(--border); background: var(--bg); }
+.users-page .key-card { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.users-page .key-head { display: flex; align-items: center; gap: 10px; }
+.users-page .key-name { flex: 1; min-width: 0; }
+.users-page .key-name strong, .users-page .key-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.users-page .key-name strong { font-size: 12px; }
+.users-page .key-name > span { margin-top: 2px; color: var(--subtle); font: 10.5px ui-monospace, monospace; }
+.users-page .key-state { font-size: 10.5px; color: var(--subtle); }
+.users-page .key-state.enabled { color: var(--ok); }
+.users-page .key-usage { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.users-page .key-usage .usage-value { text-align: left; }
+.users-page .key-usage .usage-value::before, .users-page .group-budget .usage-value::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--subtle); font-size: 10px; }
+.users-page .key-policy { border-top: 1px solid var(--border); padding-top: 9px; }
+.users-page .key-policy summary { display: flex; align-items: center; gap: 6px; width: fit-content; list-style: none; font-size: 10.5px; color: var(--muted); }
+.users-page .key-policy summary::-webkit-details-marker { display: none; }
+.users-page .key-policy[open] summary .icon { transform: rotate(180deg); }
+.users-page .key-policy dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; margin: 12px 0 0; font-size: 11px; }
+.users-page .key-policy dt { color: var(--subtle); }
+.users-page .key-policy dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.users-page .group-card { display: flex; align-items: center; gap: 20px; padding: 16px; border-top: 1px solid var(--border); }
+.users-page .group-card:first-child { border-top: 0; }
+.users-page .group-identity { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; }
+.users-page .group-identity > div { min-width: 0; }
+.users-page .group-identity strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.users-page .group-budget { display: flex; gap: 24px; }
+.users-page .circuit-panel .table-wrap { background: var(--surface); }
+.users-page .circuit-panel table { min-width: 900px; }
+.users-page .circuit-panel td { white-space: normal; overflow-wrap: anywhere; }
+.users-page .circuit-panel .reason { color: var(--warn); }
+.users-page .manage-dialog { width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.users-page .manage-dialog::backdrop { background: rgb(1 7 13 / 78%); }
+.users-page .manage-dialog form { display: grid; gap: 12px; padding: 18px; }
+.users-page .manage-dialog header, .users-page .manage-dialog menu, .users-page .field-pair { display: flex; gap: 10px; }
+.users-page .manage-dialog header { align-items: center; justify-content: space-between; }
+.users-page .manage-dialog h2 { margin: 0; font-size: 15px; }
+.users-page .manage-dialog label { display: grid; flex: 1; min-width: 0; gap: 5px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.users-page .manage-dialog textarea { min-height: 72px; }
+.users-page .manage-dialog menu { justify-content: flex-end; margin: 0; padding: 0; }
+.users-page .token-reveal { overflow-wrap: anywhere; padding: 10px; border: 1px solid var(--ok); border-radius: 7px; color: var(--ok); font: 11px/1.5 ui-monospace, monospace; user-select: all; }
+@media (min-width: 1101px) {
+  .users-page .compact-metrics .metric:nth-child(-n+2) { border-bottom: 0; }
+  .users-page .compact-metrics .metric:nth-child(2) { border-right: 1px solid var(--border); }
+}
+@media (max-width: 1200px) {
+  .users-page .account-columns, .users-page .user-head { grid-template-columns: minmax(170px, 2fr) 90px 65px 56px 80px 70px 96px; gap: 8px; }
+}
+@media (max-width: 1050px) {
+  .users-page .account-columns { display: none; }
+  .users-page .user-head { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; }
+  .users-page .user-identity { grid-column: 1 / 3; }
+  .users-page .user-access { grid-column: 3; }
+  .users-page .user-actions { grid-column: 4; grid-row: 1; }
+  .users-page .user-head > .usage-value { text-align: left; padding-left: 8px; border-left: 1px solid var(--border); }
+  .users-page .user-head > .usage-value::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--subtle); font-size: 10px; }
+}
+@media (max-width: 680px) {
+  .users-page .toolbar { justify-content: flex-start; }
+  .users-page .ranges { width: 100%; }
+  .users-page .ranges button { flex: 1; min-width: 0; height: 38px; padding: 0 6px; }
+  .users-page .users-tabs { justify-content: space-between; gap: 8px; }
+  .users-page .users-tabs button { font-size: 11px; gap: 5px; }
+  .users-page .users-tabs .icon { width: 13px; height: 13px; }
+  .users-page .account-controls { flex-wrap: wrap; padding: 12px; gap: 8px; }
+  .users-page .search { flex-basis: 100%; max-width: none; }
+  .users-page .search input, .users-page .account-controls select { height: 44px; font-size: 16px; }
+  .users-page .account-controls select { width: 170px; margin-left: auto; }
+  .users-page .filtered-meta { font-size: 10.5px; }
+  .users-page .user-head { padding: 14px 12px; }
+  .users-page .user-identity { grid-column: 1 / -1; }
+  .users-page .user-access { grid-column: 1 / 3; grid-row: 2; display: flex; align-items: center; gap: 8px; }
+  .users-page .user-access .group-name { margin: 0; }
+  .users-page .user-actions { grid-column: 3 / 5; grid-row: 2; }
+  .users-page .row-action { width: 44px; height: 44px; border-color: var(--border); }
+  .users-page .user-keys { padding: 12px; }
+  .users-page .key-card { padding: 12px; }
+  .users-page .key-head { flex-wrap: wrap; gap: 8px; }
+  .users-page .key-actions { width: 100%; justify-content: flex-start; }
+  .users-page .key-usage { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+  .users-page .key-usage .usage-value { font-size: 11px; }
+  .users-page .key-policy summary { min-height: 44px; }
+  .users-page .key-policy dl { grid-template-columns: 85px minmax(0, 1fr); }
+  .users-page .group-card { flex-wrap: wrap; gap: 14px; }
+  .users-page .group-identity { flex-basis: 100%; }
+  .users-page .group-budget { flex: 1; gap: 16px; }
+  .users-page .group-budget .usage-value { text-align: left; }
+  .users-page .data-pager button { width: 44px; height: 44px; }
+  .users-page .manage-dialog { width: 100vw; max-height: 100dvh; margin: auto 0 0; border: 0; border-radius: 12px 12px 0 0; }
+  .users-page .manage-dialog form { padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  .users-page .field-pair { flex-direction: column; }
+  .users-page .manage-dialog input:not([type="checkbox"]), .users-page .manage-dialog select, .users-page .manage-dialog textarea { font-size: 16px; min-height: 44px; }
+  .users-page .manage-dialog button { min-height: 44px; }
+  body:has([data-users-tab]) .topbar { flex-wrap: wrap; height: auto; min-height: 60px; padding: 10px 0; gap: 8px; }
+  body:has([data-users-tab]) .topbar-actions { gap: 5px; }
+  body:has([data-users-tab]) .page-actions { gap: 5px; }
+  body:has([data-users-tab]) .conn { padding: 5px 7px; }
+  body:has([data-users-tab]) .conn #connectionLabel { display: none; }
+  body:has([data-users-tab]) #addUserButton { font-size: 12px; padding: 0 10px; }
+}

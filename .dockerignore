@@ -1,0 +1,9 @@
+.git
+target
+_tmp
+*.db
+*.db-wal
+*.db-shm
+.env
+*.env
+.DS_Store

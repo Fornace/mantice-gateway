@@ -1,0 +1,175 @@
+<template id="pageActions">
+  <button class="ghost" id="clearQuarantinesButton" type="button" disabled>Clear quarantines</button>
+  <span class="conn" id="connectionState">
+    <span class="status-light" id="connectionLight" aria-hidden="true"></span>
+    <span id="connectionLabel">Connecting</span>
+  </span>
+</template>
+
+<a class="skip-link" href="#controlRoom">Skip to routing controls</a>
+<div class="routing-layout">
+  <aside class="route-panel" aria-label="Model routes">
+    <div class="route-panel-head">
+      <div class="route-panel-title"><h1>Routes</h1><div class="route-panel-actions"><button class="button quiet" id="addRouteButton" type="button" title="Create a model group"><i data-icon="plus"></i>Route</button><button class="button quiet" id="addAliasButton" type="button" title="Create an alias to an existing route"><i data-icon="plus"></i>Alias</button></div></div>
+      <label class="search-field">
+        <span class="sr-only">Search routes</span>
+        <i data-icon="search"></i>
+        <input id="routeSearch" type="search" placeholder="Filter…" autocomplete="off">
+      </label>
+      <div class="route-filter-bar" id="routeFilterBar">
+        <button type="button" class="route-chip active" data-route-filter="all">All</button>
+        <button type="button" class="route-chip" data-route-filter="chat">Chat</button>
+        <button type="button" class="route-chip" data-route-filter="media">Media</button>
+        <button type="button" class="route-chip" data-route-filter="warn">Alerts</button>
+      </div>
+    </div>
+    <nav class="route-list" id="routeList" aria-label="Routes"></nav>
+  </aside>
+
+  <div class="control-room" id="controlRoom">
+    <section class="hud" aria-label="Live routing indicators">
+      <span class="hud-stat"><span>Active</span><strong id="metricActive">0</strong></span>
+      <span class="hud-stat good"><span>Done</span><strong id="metricSuccess">0</strong></span>
+      <span class="hud-stat bad"><span>Errors</span><strong id="metricErrors">0</strong></span>
+      <span class="hud-stat warn"><span>Failover</span><strong id="metricFailovers">0</strong></span>
+      <span class="hud-stat"><span>Lag</span><strong id="metricLag">—</strong></span>
+      <div class="hud-controls">
+        <button class="icon-button" id="pauseButton" type="button" aria-pressed="false" title="Pause" aria-label="Pause"><i data-icon="pause" data-icon-class="icon ic-pause"></i><i data-icon="play" data-icon-class="icon ic-play"></i></button>
+        <select id="speedSelect" class="hud-speed" aria-label="Replay speed" title="Replay speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <button class="icon-button" id="replayButton" type="button" title="Replay" aria-label="Replay"><i data-icon="replay"></i></button>
+        <button class="icon-button" id="refreshButton" type="button" title="Refresh" aria-label="Refresh"><i data-icon="refresh"></i></button>
+      </div>
+    </section>
+
+    <section class="draft-bar" id="draftBar" aria-label="Routing save status">
+      <div><strong id="saveState" role="status" aria-live="polite">Saved</strong><span id="draftMessage">All routing changes are live.</span></div>
+    </section>
+    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="arena-frame" aria-labelledby="arenaTitle">
+      <header class="arena-head">
+        <div>
+          <h2 id="arenaTitle">Select a route</h2>
+          <p id="routeResolution" class="muted"></p>
+        </div>
+        <div class="arena-head-actions">
+          <button class="button quiet" id="toggleCompactView" type="button" title="Toggle compact candidate view"><i data-icon="layers"></i>Compact</button>
+          <a class="icon-button" id="statsLink" href="/statistics" title="Statistics" aria-label="Statistics"><i data-icon="statistics"></i></a>
+          <label class="auto-bump-toggle" id="routeEnabledToggle" for="routeEnabled" title="Serve traffic on this route." hidden>
+            <input id="routeEnabled" type="checkbox" autocomplete="off"> Enabled
+          </label>
+          <label class="auto-bump-toggle" for="autoVersionBump" title="When a provider offers a newer version of a deployed model, switch every destination to it automatically.">
+            <input id="autoVersionBump" type="checkbox" autocomplete="off" checked> Auto-update
+          </label>
+          <button class="button" id="addDeploymentButton" type="button" hidden><i data-icon="plus"></i>Destination</button>
+        </div>
+      </header>
+      <section class="route-controls" id="routeControls" aria-label="Route order controls" hidden></section>
+      <div class="arena" id="routeArena">
+        <div class="grid-glow" aria-hidden="true"></div>
+        <div class="arena-inlet" id="arenaInlet" aria-hidden="true"><span></span>requests</div>
+        <div class="route-lanes" id="routeLanes"></div>
+        <section class="fallback-controls" id="fallbackRail" aria-label="Fallback chain controls" hidden></section>
+      </div>
+    </section>
+
+
+
+    <div id="routingPluginPanels"></div>
+    <div class="lower-grid">
+      <section class="panel event-panel" aria-labelledby="eventTitle">
+        <header class="panel-head">
+          <div class="event-panel-title">
+            <h2 id="eventTitle">Live</h2>
+            <span class="chip" id="eventCountBadge">0</span>
+          </div>
+          <div class="event-filters">
+            <select id="eventScopeFilter" aria-label="Event scope">
+              <option value="all">All routes</option>
+              <option value="selected" selected>Current route</option>
+            </select>
+            <select id="eventOutcomeFilter" aria-label="Outcome">
+              <option value="all">All</option>
+              <option value="errors">Errors</option>
+              <option value="failovers">Failovers</option>
+              <option value="success">Success</option>
+            </select>
+            <label class="follow-toggle"><input id="followEvents" type="checkbox" checked> Follow</label>
+            <button class="icon-button" id="clearEventsButton" type="button" title="Clear events" aria-label="Clear"><i data-icon="trash"></i></button>
+          </div>
+        </header>
+        <ol class="event-list" id="eventList" aria-live="polite" aria-relevant="additions"></ol>
+      </section>
+      <section class="panel inspector" aria-labelledby="inspectorTitle">
+        <header class="panel-head"><h2 id="inspectorTitle">Inspector</h2></header>
+        <div id="inspectorBody" class="inspector-body">
+          <p class="empty-copy">Select an event or destination.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<dialog id="deploymentDialog" class="deployment-dialog">
+  <form method="dialog" id="deploymentForm">
+    <header><h2>Add destination to <span id="deploymentGroupName">route</span></h2><button class="icon-button" id="closeDeploymentDialog" type="button" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></header>
+    <label>Provider<select id="deploymentProvider" required></select></label>
+    <div id="deploymentProviderState" class="provider-state"></div>
+    <label>Upstream model<input id="deploymentModel" list="deploymentModelOptions" required autocomplete="off" aria-describedby="deploymentModelStatus"><datalist id="deploymentModelOptions"></datalist></label>
+    <p class="model-refresh-status" id="deploymentModelStatus" role="status" aria-live="polite">Models refresh when this list opens.</p>
+    <div class="form-grid">
+      <label>Position<select id="deploymentPosition" required></select></label>
+      <label>Weight<input id="deploymentWeight" type="number" min="1" step="1" value="1" required></label>
+    </div>
+    <p class="dialog-position" id="deploymentPositionNote"></p>
+    <footer><button class="button" id="cancelDeploymentDialog" type="button">Cancel</button><button class="primary" id="confirmDeployment" type="submit">Add</button></footer>
+  </form>
+</dialog>
+
+<dialog id="switchProviderDialog" class="resource-form-dialog">
+  <form id="switchProviderForm">
+    <header><h2>Change provider</h2></header>
+    <label>Provider<input id="switchProviderName" readonly></label>
+    <label>Model<input id="switchProviderModel" list="switchProviderModels" required autocomplete="off" aria-describedby="switchProviderStatus"><datalist id="switchProviderModels"></datalist></label>
+    <p class="model-refresh-status" id="switchProviderStatus" role="status" aria-live="polite"></p>
+    <p class="muted">Costs and parameters stay unchanged. Check them for the new provider.</p>
+    <footer><button class="button" id="cancelProviderSwitch" type="button">Cancel</button><button class="primary" type="submit">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="deploymentEditDialog" class="resource-form-dialog deployment-edit-dialog">
+  <form method="dialog" id="deploymentEditForm">
+    <header><h2 id="editDeploymentTitle">Edit destination</h2><button class="icon-button" data-close-deployment-editor type="button" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button></header>
+    <div class="form-grid"><label>Provider<select id="editDeploymentProvider" required></select></label><label>Model group<select id="editDeploymentGroup" required></select></label></div>
+    <div id="editDeploymentProviderState" class="provider-state"></div>
+    <label>Upstream model<input id="editDeploymentModel" required autocomplete="off"></label>
+    <div class="form-grid"><label>Priority tier<input id="editDeploymentPriority" type="number" min="0" step="1" required></label><label>Weight in tier<input id="editDeploymentWeight" type="number" min="1" step="1" required></label></div>
+    <div class="form-grid"><label>Input cost per token<input id="editDeploymentInputCost" type="number" min="0" step="any" required></label><label>Output cost per token<input id="editDeploymentOutputCost" type="number" min="0" step="any" required></label></div>
+    <label class="check-line"><input id="editDeploymentEnabled" type="checkbox"> Enabled</label>
+    <label>Structured params<textarea id="editDeploymentParams" rows="8" spellcheck="false" required></textarea></label>
+    <p class="muted">JSON object. Priority 0 runs first; weights split traffic in a tier.</p>
+    <footer><button class="button" data-close-deployment-editor type="button">Cancel</button><button class="primary" type="submit">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="errorDetailsDialog" class="resource-form-dialog error-details-dialog">
+  <div class="error-dialog-content">
+    <header>
+      <div>
+        <h2 id="errorDetailsTitle">Circuit Details</h2>
+        <p id="errorDetailsSubtitle" class="muted"></p>
+      </div>
+      <button class="icon-button" id="closeErrorDetailsDialog" type="button" aria-label="Close"><i data-icon="x" data-icon-class="icon"></i></button>
+    </header>
+    <div class="error-details-body" id="errorDetailsBody"></div>
+    <footer>
+      <div id="errorDetailsActions" class="error-dialog-actions"></div>
+      <button class="button" id="dismissErrorDetailsDialog" type="button">Close</button>
+    </footer>
+  </div>
+</dialog>

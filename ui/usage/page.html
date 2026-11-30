@@ -1,0 +1,98 @@
+<div class="usage-toolbar">
+  <div class="usage-toolbar-left">
+    <div class="usage-ranges stats-range" id="usageRanges" role="group" aria-label="Time range">
+      <button type="button" data-usage-range="15m" aria-pressed="false">15m</button>
+      <button type="button" data-usage-range="1h" aria-pressed="false">1h</button>
+      <button type="button" data-usage-range="6h" aria-pressed="false">6h</button>
+      <button type="button" data-usage-range="24h" aria-pressed="false">24h</button>
+      <button type="button" data-usage-range="7d" aria-pressed="false">7d</button>
+      <button type="button" data-usage-range="all" aria-pressed="false">All</button>
+    </div>
+    <div class="stats-tabs" role="tablist" aria-label="Usage subpages" id="usageTabs">
+      <button type="button" role="tab" data-usage-tab="accounts" aria-selected="true">Accounts</button>
+      <button type="button" role="tab" data-usage-tab="models" aria-selected="false">Models</button>
+      <button type="button" role="tab" data-usage-tab="tokens" aria-selected="false">Tokens</button>
+      <button type="button" role="tab" data-usage-tab="blocked" aria-selected="false">Blocked<span class="tab-badge" id="blockedTabBadge" hidden>0</span></button>
+    </div>
+  </div>
+  <span class="usage-toolbar-meta" id="usageMeta">Loading…</span>
+</div>
+
+<div class="metrics usage-metrics">
+  <article class="metric">
+    <div class="metric-head"><span>Spend</span><span class="metric-icon"><i data-icon="coins"></i></span></div>
+    <div class="metric-value" id="usageSpend">…</div>
+    <div class="metric-note" id="usageSpendNote"></div>
+  </article>
+  <article class="metric">
+    <div class="metric-head"><span>Blocked</span><span class="metric-icon"><i data-icon="alert"></i></span></div>
+    <div class="metric-value" id="usageBlocked">…</div>
+    <div class="metric-note" id="usageBlockedNote"></div>
+  </article>
+  <article class="metric">
+    <div class="metric-head"><span>Tokens</span><span class="metric-icon"><i data-icon="usage"></i></span></div>
+    <div class="metric-value" id="usageTokens">…</div>
+    <div class="metric-note" id="usageTokensNote"></div>
+  </article>
+  <article class="metric">
+    <div class="metric-head"><span>Requests</span><span class="metric-icon"><i data-icon="arrow"></i></span></div>
+    <div class="metric-value" id="usageRequests">…</div>
+    <div class="metric-note" id="usageRequestsNote"></div>
+  </article>
+</div>
+
+<div data-usage-panel="accounts">
+  <section class="panel usage-panel">
+    <div class="panel-head">
+      <h2>Accounts</h2>
+      <span class="chip" id="usageBurnSummary">—</span>
+    </div>
+    <div class="panel-body">
+      <div id="usageBurnList"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+</div>
+
+<div data-usage-panel="models" hidden>
+  <section class="panel usage-panel">
+    <div class="panel-head">
+      <h2>Models</h2>
+      <div class="usage-token-controls">
+        <label class="sr-only" for="usageModelSearch">Filter models</label>
+        <input id="usageModelSearch" type="search" placeholder="Filter models…" autocomplete="off">
+        <span class="chip" id="usageModelSummary">—</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div id="usageModelList"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+</div>
+
+<div data-usage-panel="tokens" hidden>
+  <section class="panel usage-panel">
+    <div class="panel-head">
+      <h2>API tokens · selected range</h2>
+      <div class="usage-token-controls">
+        <label class="sr-only" for="usageTokenSearch">Filter tokens</label>
+        <input id="usageTokenSearch" type="search" placeholder="Filter tokens…" autocomplete="off">
+        <span class="chip" id="usageTokenSummary">—</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div id="usageTokenList"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+</div>
+
+<div data-usage-panel="blocked" hidden>
+  <section class="panel usage-panel">
+    <div class="panel-head">
+      <h2>Blocked upstreams</h2>
+      <span class="chip" id="usageBlockedSummary">—</span>
+    </div>
+    <div class="panel-body">
+      <div id="usageBlockedList"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+</div>

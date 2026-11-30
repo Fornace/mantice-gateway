@@ -1,0 +1,22 @@
+# Rust build
+/target
+**/*.rs.bk
+/mantice
+
+# Runtime state (holds provider credentials, never commit)
+gateway.db
+gateway.db-wal
+gateway.db-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Local env / secrets
+.env
+*.env
+mantice.env
+
+# Tooling / OS
+__pycache__/
+_tmp/
+.DS_Store
