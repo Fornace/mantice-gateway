@@ -1,3 +1,11 @@
+pub fn error_body_prefix(bytes: &[u8]) -> String {
+    let byte_limit = super::ERROR_BODY_PREFIX_CHARS.saturating_mul(4);
+    String::from_utf8_lossy(&bytes[..bytes.len().min(byte_limit)])
+        .chars()
+        .take(super::ERROR_BODY_PREFIX_CHARS)
+        .collect()
+}
+
 pub(super) fn parse_status(headers: &[u8]) -> u16 {
     String::from_utf8_lossy(headers)
         .lines()

@@ -6,6 +6,7 @@ use std::ptr;
 mod connection;
 mod evidence;
 mod limits;
+pub(crate) use limits::is_sse_content_type;
 mod parsing;
 pub use evidence::WireEvidence;
 mod progress;
@@ -27,6 +28,7 @@ const CURLOPT_HTTPHEADER: c_int = 10023;
 const CURLOPT_HEADERDATA: c_int = 10029;
 const CURLOPT_CUSTOMREQUEST: c_int = 10036;
 const CURLOPT_FOLLOWLOCATION: c_int = 52;
+const CURLOPT_REDIR_PROTOCOLS: c_int = 182;
 const CURLOPT_POSTFIELDSIZE: c_int = 60;
 const CURLOPT_MAXREDIRS: c_int = 68;
 const CURLOPT_NOSIGNAL: c_int = 99;
@@ -89,6 +91,10 @@ pub struct Limits {
     header_bytes: usize,
     // None retains the complete body; image consumers retain provenance only.
     retained_body_bytes: Option<usize>,
+    body_limit: Option<usize>,
+    /// A protocol consumer owns successful SSE; retain only non-SSE replies.
+    relay_sse: bool,
+    public_download: bool,
 }
 
 pub enum StreamEvent {
@@ -204,7 +210,7 @@ impl fmt::Display for Error {
 
 struct ReceiveBuffer {
     bytes: Vec<u8>,
-    header_limit: Option<usize>,
+    limit: Option<usize>,
     retained: Option<usize>,
     received: usize,
     exceeded: bool,
@@ -212,10 +218,10 @@ struct ReceiveBuffer {
 }
 
 impl ReceiveBuffer {
-    fn new(header_limit: Option<usize>) -> Self {
+    fn new(limit: Option<usize>) -> Self {
         Self {
             bytes: Vec::new(),
-            header_limit,
+            limit,
             retained: None,
             received: 0,
             exceeded: false,
@@ -239,7 +245,7 @@ impl ReceiveBuffer {
             return false;
         };
         self.received = total;
-        if self.header_limit.is_some_and(|limit| total > limit) {
+        if self.limit.is_some_and(|limit| total > limit) {
             self.exceeded = true;
             return false;
         }
@@ -293,9 +299,14 @@ unsafe extern "C" fn receive_write(
 fn receive_error(body: &ReceiveBuffer, headers: &ReceiveBuffer) -> Option<Error> {
     if body.allocation_failed || headers.allocation_failed {
         Some(Error::AllocationFailed)
+    } else if body.exceeded {
+        Some(Error::InvalidRequest(format!(
+            "upstream body exceeded {} bytes",
+            body.limit.unwrap_or_default()
+        )))
     } else if headers.exceeded {
         Some(Error::HeadersTooLarge {
-            limit: headers.header_limit.expect("header buffer limit"),
+            limit: headers.limit.expect("header buffer limit"),
         })
     } else {
         None
@@ -385,10 +396,4 @@ pub fn request_with_probe(
     )
 }
 
-pub fn error_body_prefix(bytes: &[u8]) -> String {
-    let byte_limit = ERROR_BODY_PREFIX_CHARS.saturating_mul(4);
-    String::from_utf8_lossy(&bytes[..bytes.len().min(byte_limit)])
-        .chars()
-        .take(ERROR_BODY_PREFIX_CHARS)
-        .collect()
-}
+pub use parsing::error_body_prefix;

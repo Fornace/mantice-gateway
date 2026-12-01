@@ -34,12 +34,13 @@ pub(super) fn request_impl(
         }
         header_list.0 = appended;
     }
-    let mut response_body = ReceiveBuffer::new(None);
+    let mut response_body = ReceiveBuffer::new(limits.body_limit);
     let mut response_headers = ReceiveBuffer::new(Some(limits.header_bytes));
     let mut error_buffer = [0 as c_char; CURL_ERROR_SIZE];
     let mut transfer = sink.as_mut().map(|sink| stream::Transfer {
-        body: ReceiveBuffer::new(None),
+        body: ReceiveBuffer::new(limits.body_limit),
         image_body_prefix: limits.retained_body_bytes,
+        relay_sse: limits.relay_sse,
         headers: ReceiveBuffer::new(Some(limits.header_bytes)),
         sink: *sink,
         headers_sent: false,
@@ -49,8 +50,8 @@ pub(super) fn request_impl(
         uploaded_bytes: 0,
         downloaded_bytes: 0,
     });
-    if let Some(retained) = limits.retained_body_bytes {
-        transfer.as_mut().expect("image stream sink").body.retained = Some(retained);
+    if let Some(transfer) = &mut transfer {
+        transfer.body.retained = limits.retained_body_bytes;
     }
     let mut progress = progress::Progress {
         transfer: transfer
@@ -68,8 +69,18 @@ pub(super) fn request_impl(
             curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, error_buffer.as_mut_ptr());
             curl_easy_setopt(handle, CURLOPT_URL, url.as_ptr());
             curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, method.as_ptr());
-            curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0 as c_long);
-            curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 0 as c_long);
+            if limits.public_download && headers.is_empty() && method.as_bytes() == b"GET" {
+                // Public artifacts (including release storage redirects) carry no plugin credentials.
+                let schemes: c_long = if url.as_bytes().starts_with(b"https:") { 2 } else { 3 };
+                if curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS, schemes) != CURLE_OK {
+                    return Err(Error::InvalidRequest("could not restrict download redirects".into()));
+                }
+                curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 1 as c_long);
+                curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 5 as c_long);
+            } else {
+                curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0 as c_long);
+                curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 0 as c_long);
+            }
             if curl_easy_setopt(handle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1 as c_long) != CURLE_OK {
                 return Err(Error::InvalidRequest("curl CONNECT header suppression failed".into()));
             }

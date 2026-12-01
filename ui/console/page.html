@@ -95,6 +95,17 @@
     <div class="panel-head"><h2>Providers</h2><div class="panel-actions"><input id="providerSearch" type="search" placeholder="Filter…" aria-label="Filter providers"><span class="chip" id="providerSummary"></span><button class="button" id="providersDiscoverButton"><i data-icon="refresh"></i>Discover</button><button class="ghost" id="addProviderButton"><i data-icon="plus"></i>Add</button></div></div>
     <div class="data-table-scroll"><table class="data-table"><thead><tr><th aria-sort="none"><button data-provider-sort="name">Provider<span></span></button></th><th aria-sort="none"><button data-provider-sort="stateRank">Status<span></span></button></th><th aria-sort="none"><button data-provider-sort="protocol">Protocol<span></span></button></th><th>Base URL</th><th>Auth</th><th class="num" aria-sort="none"><button data-provider-sort="count">Deployments<span></span></button></th><th class="num" aria-sort="descending"><button data-provider-sort="requests">Requests<span>↓</span></button></th><th class="num" aria-sort="none"><button data-provider-sort="latency">Latency<span></span></button></th><th class="col-actions" aria-label="Actions"></th></tr></thead><tbody id="providerTable"><tr><td colspan="9" class="empty">No providers loaded</td></tr></tbody></table></div><nav class="data-pager" id="providerPager" aria-label="Provider pages"></nav>
   </section>
+  <section class="panel" id="pluginsPanel" aria-labelledby="pluginsTitle">
+    <div class="panel-head"><h2 id="pluginsTitle">Plugins</h2><div class="panel-actions">
+      <button type="button" class="button" data-add-repo><i data-icon="plus"></i>Add Repo</button>
+      <button type="button" class="button" data-connect-server><i data-icon="routing"></i>Connect Server</button>
+    </div></div>
+    <ul class="plugin-list" data-plugin-list><li class="empty">Loading…</li></ul>
+  </section>
+  <dialog class="plugin-dialog" id="pluginManager" aria-labelledby="pluginManagerTitle">
+    <header class="composer-head"><h2 id="pluginManagerTitle">Plugins</h2><button class="icon-button" type="button" data-plugin-close aria-label="Close plugins"><i data-icon="x"></i></button></header>
+    <div class="composer-body"><div data-plugin-content></div><p data-plugin-message role="status" hidden></p></div>
+  </dialog>
   <section class="panel adapter-panel" id="adapterPanel">
     <div class="panel-head"><h2>Adapters</h2><div class="data-toolbar"><input id="adapterSearch" type="search" placeholder="Filter…" aria-label="Filter adapters"><span class="chip" id="adapterSummary">0 ready</span></div></div>
     <div class="adapter-notice" id="modelAdaptersNotice" hidden></div>

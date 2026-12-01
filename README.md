@@ -114,6 +114,12 @@ Run the test suite:
 
 Copy `.env.example` to `.env` to customize bind address, database path, worker concurrency (`WORKERS`, default `clamp(cores * 8, 64, 256)`; `WORKER_QUEUE_CAPACITY`, default `256`), `MANTICE_PUBLIC_URL` (public base URL used in Favilla connect links), or optional pre-seeded admin credentials. For production behind a TLS reverse proxy, set `MANTICE_ALLOW_FRESH_INSTALL=0` after initial setup so `/setup` stays closed and session cookies use `__Host-` + `Secure`.
 
+## External plugins
+
+Install plugins from a repository or connect a running server in **Providers → Plugins**.
+See [External Plugins](docs/PLUGINS.md) for the protocol and publishing guide.
+Start with the [two-command plugin template](examples/plugin-template/README.md).
+
 ## Documentation
 
 - [Admin Resource Lifecycle](docs/admin-resource-lifecycle.md)

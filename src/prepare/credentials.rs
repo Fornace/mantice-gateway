@@ -121,6 +121,9 @@ pub fn provider_credentials_configured(config: &ProviderConfig) -> bool {
     if let Some(configured) = plugin::active_plugin().credentials_configured(config) {
         return configured;
     }
+    if config.protocol == "plugin" {
+        return false;
+    }
     let present =
         |key: &str| credential_string(&config.credential, key).is_some_and(|v| !v.is_empty());
     match config

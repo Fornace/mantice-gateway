@@ -22,6 +22,25 @@ pub struct TransportRequest<'a> {
 pub type TransportResult = Result<CurlResponse, upstream_http::Error>;
 
 impl TransportRequest<'_> {
+    pub fn streaming(
+        self,
+        on_chunk: &mut dyn FnMut(upstream_http::StreamEvent) -> upstream_http::StreamControl,
+    ) -> TransportResult {
+        if let Some(result) = plugin::active_plugin().transport_stream(self, on_chunk) {
+            return result;
+        }
+        upstream_http::request_stream(
+            &self.prepared.method,
+            &self.prepared.url,
+            &self.prepared.headers,
+            &self.prepared.body,
+            self.timeout_ms,
+            self.connect_timeout_ms,
+            self.limits,
+            on_chunk,
+        )
+    }
+
     pub fn buffered(self) -> TransportResult {
         if let Some(result) = plugin::active_plugin().transport(self, &mut || true) {
             return result;

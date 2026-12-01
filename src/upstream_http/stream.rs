@@ -12,6 +12,7 @@ const STREAM_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
 pub(super) struct Transfer<'a> {
     pub body: ReceiveBuffer,
     pub image_body_prefix: Option<usize>,
+    pub relay_sse: bool,
     pub headers: ReceiveBuffer,
     pub sink: &'a mut dyn FnMut(StreamEvent) -> StreamControl,
     pub headers_sent: bool,
@@ -116,6 +117,13 @@ pub(super) unsafe extern "C" fn header_write(
             transfer.body.retained = (200..300).contains(&status).then_some(prefix);
         }
         let content_type = parse_content_type(&transfer.headers.bytes);
+        if transfer.relay_sse
+            && (200..300).contains(&status)
+            && super::is_sse_content_type(&content_type)
+        {
+            transfer.body.retained = Some(0);
+            transfer.body.limit = None;
+        }
         transfer.headers_sent = true;
         match (transfer.sink)(StreamEvent::Headers {
             status,
@@ -145,6 +153,7 @@ mod tests {
         let mut transfer = Transfer {
             body: ReceiveBuffer::new(None),
             image_body_prefix: None,
+            relay_sse: false,
             headers: ReceiveBuffer::new(Some(1_024)),
             sink: &mut sink,
             headers_sent: false,

@@ -88,7 +88,9 @@ hooks! {
         fn reset_quota(_state: &AppState, _provider: &ProviderConfig, _deployment: Option<&DeploymentConfig>) -> bool;
         fn quota_reset_at(_state: &AppState, _provider: &ProviderConfig, _model: &str) -> u64;
         fn prepare_request(_input: PrepareRequest<'_>) -> Result<PreparedRequest, String>;
+        fn native_anthropic_request(_config: &ProviderConfig) -> bool;
         fn transport(_input: TransportRequest<'_>, _alive: &mut dyn FnMut() -> bool) -> TransportResult;
+        fn transport_stream(_input: TransportRequest<'_>, _on_chunk: &mut dyn FnMut(upstream_http::StreamEvent) -> upstream_http::StreamControl) -> TransportResult;
         fn stream_transform(_prepared: &PreparedRequest, _shape: ClientShape, _model: &str) -> Box<dyn StreamTransform>;
         fn supports_stream_transform(_prepared: &PreparedRequest, _shape: ClientShape) -> bool;
         fn response_shape(_shape: &str) -> &'static str;
@@ -142,6 +144,11 @@ pub fn install_plugin(plugin: Arc<dyn ManticePlugin>) -> Result<(), String> {
     PLUGIN
         .set(plugin)
         .map_err(|_| "Mantice plugin already installed".into())
+}
+
+pub(crate) fn install_default_plugin(plugin: Arc<dyn ManticePlugin>) {
+    // Preserve embedders that install their plugin explicitly before run().
+    PLUGIN.get_or_init(|| Arc::new(CompositePlugin::new([plugin])));
 }
 
 pub fn active_plugin() -> &'static dyn ManticePlugin {

@@ -13,6 +13,9 @@ pub(crate) fn discover_provider_models(
     if let Some(result) = plugin::active_plugin().discover_models(config, limits) {
         return result;
     }
+    if config.protocol == "plugin" {
+        return Err("no plugin server owns this provider".into());
+    }
     fetch_listing(config, &catalogue_for(config)?, limits)
 }
 

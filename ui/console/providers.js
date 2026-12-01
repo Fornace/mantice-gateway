@@ -42,7 +42,7 @@ function ensureDrawer() {
 }
 
 function escapeClose(event) {
-  if (event.key === 'Escape' && drawer && !drawer.hidden) close();
+  if (event.key === 'Escape' && drawer && !drawer.hidden && !document.querySelector('dialog[open]')) close();
 }
 
 export function mountProviders(deps) {

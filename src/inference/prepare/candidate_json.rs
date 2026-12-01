@@ -57,7 +57,8 @@ pub(crate) fn prepare_candidate_request(
     let native_stream =
         native.is_some_and(|native| native.get("stream").and_then(Json::as_bool) == Some(true));
     let mut native = native.filter(|native| {
-        config.kind == "anthropic"
+        (config.kind == "anthropic"
+            || plugin::active_plugin().native_anthropic_request(config) == Some(true))
             && (!native_stream || candidate.delivery == DeliveryStrategy::Native)
             && anthropic_openai::to_upstream_openai(ClientShape::Anthropic, Some((*native).clone()))
                 .ok()
@@ -129,6 +130,17 @@ it, or collapses the conversation to a single text turn"
             }
         }
     }
+    if shape == ClientShape::Anthropic
+        && plugin::active_plugin().native_anthropic_request(config) == Some(true)
+    {
+        let max_tokens = requested_output_cap(&effective).unwrap_or(4096);
+        let mut native =
+            crate::prepare::anthropic_chat::anthropic_chat_request(model, &effective, max_tokens)?;
+        if let (Json::Object(fields), Some(stream)) = (&mut native, effective.get("stream")) {
+            fields.insert("stream".into(), stream.clone());
+        }
+        effective = native;
+    }
     let mut prepared = if config.kind == "gemini"
         && routing::image_admission::required(body)
         && shape == ClientShape::OpenAiChat
@@ -143,6 +155,9 @@ it, or collapses the conversation to a single text turn"
     // candidate copy. Release it before a JSON-transforming adapter parses
     // another full representation of the wire body.
     drop(effective);
+    if plugin_servers::transport::is_execution(&prepared) {
+        return Ok(prepared);
+    }
     let api = provider_adapters::upstream_api(&prepared, shape);
     provider_adapters::adapt_request_body(&mut prepared.body, &adapter, &api);
     provider_adapters::adapt_request_transport(&mut prepared, config, &adapter, &api)?;

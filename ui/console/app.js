@@ -2,6 +2,7 @@ import { providerToggle, setProviderEnabled } from '../shared/provider-toggle.js
 import { providerHealth } from './provider-health.js';
 import { iconSvg } from '../shared/icons.js';
 import { changeSort, filterRows, pageRows, pagerHtml, sortRows } from '../shared/data-table.js';
+import { externalPlugin, mountPlugins } from './plugins.js';
 
 const app={stats:null,providers:[],models:[],routing:null,discovery:[],adapters:[],connected:false,authenticated:false,username:'',buildId:null};
 const providerTableState={key:'requests',direction:'desc',page:1,query:''};
@@ -31,7 +32,8 @@ async function toggleProvider(event) {
     if (!signal.aborted) renderAll();
   }
 }
-let adaptersUi=null;
+let adaptersUi=null, pluginsCleanup=null;
+globalThis.MANTICE_PLUGINS = [...(globalThis.MANTICE_PLUGINS || []), externalPlugin];
 import('/ui/console/providers.js').then(module=>{composer=module.mountProviders({api,refresh:refreshAll,toast,escapeHtml})}).catch(error=>console.error('provider composer unavailable',error));
 import('/ui/console/adapters.js').then(module=>{adaptersUi=module.mountAdapters({app,api,refresh:refreshAll,toast,escapeHtml});adaptersUi.render()}).catch(error=>console.error('adapter controls unavailable',error));
 const byId=id=>document.getElementById(id);
@@ -312,6 +314,7 @@ export async function mount(root,ctx){
   providerControls = new AbortController();
   root.addEventListener('click', toggleProvider, { signal: providerControls.signal });
   bindControls();
+  pluginsCleanup=mountPlugins({api, escapeHtml, toast, refresh:refreshAll});
   setView(ctx.view||'providers');
   renderPreview();
   if (ctx?.query?.get('add') === '1') {
@@ -333,6 +336,7 @@ export function update(ctx){setView(ctx.view||'dashboard')}
 
 export function unmount(){
   providerControls?.abort();
+  pluginsCleanup?.();pluginsCleanup=null;
   composer?.cleanup();
   if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}
   if(visibilityHandler){document.removeEventListener('visibilitychange',visibilityHandler);visibilityHandler=null}

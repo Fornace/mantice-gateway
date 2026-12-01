@@ -1,0 +1,127 @@
+name: Publish plugin
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: plugin-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  binary:
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, platform: linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, platform: linux-aarch64 }
+          - { runner: macos-15, platform: macos-aarch64 }
+          - { runner: macos-15-intel, platform: macos-x86_64 }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build native launcher archive
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          mkdir -p package release
+          cp "$(command -v node)" package/node
+          cp server.mjs package/server.mjs
+          printf 'export PLUGIN_VERSION=0.0.%s\n' "$GITHUB_RUN_NUMBER" > package/version
+          cat > package/server <<'EOF'
+          #!/bin/sh
+          . "${0%/*}/version"
+          exec "${0%/*}/node" "${0%/*}/server.mjs"
+          EOF
+          chmod 755 package/node package/server
+          COPYFILE_DISABLE=1 tar --format ustar -C package -czf "release/template-$PLATFORM.tar.gz" node server.mjs server version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: release/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: binary
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - id: pages
+        uses: actions/configure-pages@v5
+      - id: meta
+        name: Release coordinates
+        run: |
+          echo "version=0.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:0.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          build-args: PLUGIN_VERSION=${{ steps.meta.outputs.version }}
+      - name: Publish release and repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          MANTICE_URL: ${{ vars.MANTICE_URL }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" release/*.tar.gz --clobber
+          else
+            gh release create "v$VERSION" release/*.tar.gz --target "$GITHUB_SHA" --generate-notes
+          fi
+          args=()
+          for artifact in release/template-*.tar.gz; do
+            key=${artifact#release/template-}; key=${key%.tar.gz}
+            args+=(--artifact "$key=$artifact:server")
+          done
+          node scripts/build-repo.mjs "${args[@]}" --version "$VERSION" --image "$IMAGE" \
+            --repo-url "${PAGES_URL%/}/mantice-repo.json" \
+            --release-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/" \
+            --gateway "${MANTICE_URL:-http://127.0.0.1:8080}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  pages:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

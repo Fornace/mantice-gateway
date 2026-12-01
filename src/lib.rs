@@ -52,6 +52,7 @@ pub(crate) use console::*;
 pub(crate) use dispatch::*;
 pub(crate) use server::*;
 pub mod plugin;
+mod plugin_servers;
 
 mod http_workers;
 pub mod live_events;
@@ -175,8 +176,13 @@ mod user_usage;
 use token_admission::AdmissionError as TokenAdmissionError;
 pub(crate) use usage::*;
 
-/// Run the standalone gateway (or a built-in command) using the installed plugin.
+/// Run the standalone gateway with external plugin servers.
 pub fn run() -> Result<(), String> {
+    plugin::install_default_plugin(Arc::new(plugin_servers::ExternalPluginRuntime::new()));
+    run_installed()
+}
+
+fn run_installed() -> Result<(), String> {
     let arguments: Vec<_> = env::args().skip(1).collect();
     if let Some(result) = plugin::active_plugin().command(&arguments) {
         return result;
@@ -196,8 +202,11 @@ pub fn run() -> Result<(), String> {
 
 /// Install a process-wide plugin, then run the gateway.
 pub fn run_with_plugin(plugin: Arc<dyn plugin::ManticePlugin>) -> Result<(), String> {
-    plugin::install_plugin(plugin)?;
-    run()
+    plugin::install_plugin(Arc::new(plugin::CompositePlugin::new([
+        plugin,
+        Arc::new(plugin_servers::ExternalPluginRuntime::new()),
+    ])))?;
+    run_installed()
 }
 
 pub use console::{html_escape, percent_decode_only, request_query, session_token};

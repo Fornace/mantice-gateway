@@ -28,7 +28,14 @@ pub(crate) fn admin_list_providers(state: &AppState) -> HttpResponse {
                 ("protocol", Json::string(&config.protocol)),
                 ("base_url", Json::string(&config.base_url)),
                 ("auth_kind", Json::string(&config.auth_kind)),
-                ("credential", masked_provider_credential(&config.credential)),
+                (
+                    "credential",
+                    if config.protocol == "plugin" {
+                        Json::Null
+                    } else {
+                        masked_provider_credential(&config.credential)
+                    },
+                ),
                 (
                     "credential_editable",
                     Json::Bool(generic_credential_editable(&config)),

@@ -129,16 +129,15 @@ pub(super) fn request(
             }
         }
     };
-    let response = upstream_http::request_stream(
-        &prepared.method,
-        &prepared.url,
-        &prepared.headers,
-        &prepared.body,
-        config.timeout_ms,
-        settings.connect_timeout_ms,
-        settings.limits,
-        &mut relay,
-    );
+    let response = (plugin::TransportRequest {
+        config,
+        prepared,
+        model,
+        timeout_ms: config.timeout_ms,
+        connect_timeout_ms: settings.connect_timeout_ms,
+        limits: settings.limits,
+    })
+    .streaming(&mut relay);
     if response.is_ok() && (200..300).contains(&status) {
         let mut tail = transform.finish();
         if committed
