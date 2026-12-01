@@ -71,7 +71,7 @@ fn run(
     };
     let provider_id = requested("providerId").to_owned();
     let flow_id = requested("flowId").to_owned();
-    let snapshot = || -> Result<(ProviderConfig, Arc<client::Endpoint>, String), HttpResponse> {
+    let snapshot = || -> Result<(ProviderConfig, Owner, String), HttpResponse> {
         if !state.generation.control_writes_enabled() {
             return Err(HttpResponse::error(503, "plugin changes are paused"));
         }
@@ -81,23 +81,23 @@ fn run(
             .iter()
             .find(|p| p.id == provider_id)
             .ok_or_else(conflict)?;
-        let endpoint = runtime
+        let owner = runtime
             .owns(p)
             .filter(|owner| owner.id == id && text(&owner.kind, "authMode") == "interactive")
-            .and_then(|owner| owner.endpoint)
             .ok_or_else(conflict)?;
         Ok((
             p.clone(),
-            endpoint,
+            owner,
             revision(p).map_err(|e| HttpResponse::error(400, e))?,
         ))
     };
     let (provider, endpoint, original_revision, flow) = {
         let _routing = state.routing_update.lock().expect("routing update lock");
-        let (provider, endpoint, revision) = snapshot()?;
+        let (provider, owner, revision) = snapshot()?;
         let flow = if starting {
             None
         } else {
+            let endpoint = owner.endpoint.as_ref().ok_or_else(conflict)?;
             let flows = runtime.flows.lock().expect("plugin flows lock");
             Some(
                 flows
@@ -107,13 +107,34 @@ fn run(
                             && flow.provider_id == provider_id
                             && flow.expires > Instant::now()
                             && flow.revision == revision
-                            && Arc::ptr_eq(&endpoint, &flow.endpoint)
+                            && Arc::ptr_eq(endpoint, &flow.endpoint)
                     })
                     .cloned()
                     .ok_or_else(conflict)?,
             )
         };
-        (provider, endpoint, revision, flow)
+        (provider, owner.endpoint, revision, flow)
+    };
+    let endpoint = match endpoint {
+        Some(endpoint) => endpoint,
+        None => {
+            // Only auth/start can reach here; existing flows require their original endpoint.
+            if !runtime.reconnect_remote(state, id).map_err(|error| {
+                HttpResponse::error(
+                    503,
+                    format!("plugin service unavailable; retry sign-in: {error}"),
+                )
+            })? {
+                return Err(conflict());
+            }
+            // Revalidate the provider after network I/O without holding the routing update lock.
+            let _routing = state.routing_update.lock().expect("routing update lock");
+            let (_, owner, revision) = snapshot()?;
+            if revision != original_revision {
+                return Err(conflict());
+            }
+            owner.endpoint.ok_or_else(conflict)?
+        }
     };
     let mut upstream = format!("/v1/{path}");
     if polling {
@@ -161,7 +182,8 @@ fn run(
     if client::good(status) {
         // Lock order: admin lifecycle -> routing_update -> flow map.
         let _routing = state.routing_update.lock().expect("routing update lock");
-        let (_, current_endpoint, current_revision) = snapshot()?;
+        let (_, owner, current_revision) = snapshot()?;
+        let current_endpoint = owner.endpoint.ok_or_else(conflict)?;
         if current_revision != original_revision || !Arc::ptr_eq(&endpoint, &current_endpoint) {
             return Err(conflict());
         }

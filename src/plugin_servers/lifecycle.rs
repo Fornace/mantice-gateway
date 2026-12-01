@@ -54,17 +54,60 @@ impl ExternalPluginRuntime {
         row: &store::Installed,
         endpoint: client::Endpoint,
         child: Option<supervisor::RunningChild>,
-    ) {
+    ) -> Arc<client::Endpoint> {
         if let Some(child) = child {
             self.children
                 .lock()
                 .expect("plugin children lock")
                 .insert(row.id.clone(), child);
         }
+        let endpoint = Arc::new(endpoint);
         self.endpoints
             .write()
             .expect("plugin endpoints lock")
-            .insert(row.id.clone(), Arc::new(endpoint));
+            .insert(row.id.clone(), endpoint.clone());
+        endpoint
+    }
+
+    fn start_installed(
+        &self,
+        state: &AppState,
+        row: &store::Installed,
+    ) -> Result<Arc<client::Endpoint>, String> {
+        let (endpoint, manifest, child) =
+            supervisor::start(&state.db, row, state.upstream_http_limits)?;
+        if items(&manifest, "providerTypes") != items(&row.manifest, "providerTypes") {
+            return Err(
+                "plugin provider types changed; reinstall to accept the new manifest".into(),
+            );
+        }
+        Ok(self.ready(row, endpoint, child))
+    }
+
+    // Called with the lifecycle lock held for a new sign-in to an existing owner.
+    pub(super) fn reconnect_remote(&self, state: &AppState, id: &str) -> Result<bool, String> {
+        let Some(row) = store::installed(&state.db)?
+            .into_iter()
+            .find(|row| row.id == id && row.enabled && row.mode == "remote")
+        else {
+            return Ok(false);
+        };
+        let mut observed = self.observed.lock().expect("plugin health lock");
+        let Some(current) = observed
+            .get_mut(id)
+            .filter(|health| health.fingerprint == fingerprint(&row))
+        else {
+            return Ok(false);
+        };
+        // Bypass the wait once, without rescheduling background retries on failure.
+        let endpoint = self.start_installed(state, &row)?;
+        current.healthy(Instant::now());
+        for owner in self.kinds.write().expect("plugin kinds lock").values_mut() {
+            if owner.id == id {
+                owner.endpoint = Some(endpoint.clone());
+            }
+        }
+        Ok(true)
     }
 
     pub(super) fn stop(&self, id: &str) {
@@ -186,21 +229,8 @@ impl ExternalPluginRuntime {
             if current.retry_at.is_some_and(|retry| now < retry) {
                 continue;
             }
-            match supervisor::start(&state.db, row, state.upstream_http_limits).and_then(
-                |(endpoint, manifest, child)| {
-                    if items(&manifest, "providerTypes") != items(&row.manifest, "providerTypes") {
-                        return Err(
-                            "plugin provider types changed; reinstall to accept the new manifest"
-                                .into(),
-                        );
-                    }
-                    Ok((endpoint, child))
-                },
-            ) {
-                Ok((endpoint, child)) => {
-                    self.ready(row, endpoint, child);
-                    current.healthy(Instant::now());
-                }
+            match self.start_installed(state, row) {
+                Ok(_) => current.healthy(Instant::now()),
                 Err(error) => current.failed(Instant::now(), error),
             }
         }
