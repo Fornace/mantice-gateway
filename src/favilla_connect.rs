@@ -134,54 +134,16 @@ pub(crate) fn handle_claim_redeem(state: &AppState, request: &HttpRequest) -> Ht
     }
     let device = store::clean_field(&payload, "device_name", 60);
     let claim_hash = sha256_hex(claim.as_bytes());
-    let now = unix_seconds();
-    let Some((label, user_id, stored_base_url)) =
-        (match store::consume_claim(&state.db, &claim_hash, now) {
-            Ok(value) => value,
-            Err(error) => return HttpResponse::error(500, error),
-        })
-    else {
-        return HttpResponse::error(404, "connect link is invalid or expired");
-    };
-
-    let _ = state.db.create_user(&user_id, "Favilla", "default");
-    let token_label = match device {
-        Some(name) => format!("{label} ({name})"),
-        None => label,
-    };
-    let secret = match secure_random::secret() {
-        Ok(value) => value,
+    let store::Redemption {
+        base_url: stored_base_url,
+        raw_token,
+        token_hash,
+        quota,
+    } = match store::redeem_claim(&state.db, &claim_hash, device.as_deref()) {
+        Ok(Some(value)) => value,
+        Ok(None) => return HttpResponse::error(404, "connect link is invalid or expired"),
         Err(error) => return HttpResponse::error(500, error),
     };
-    let raw_token = format!("mantice_{secret}");
-    let token_hash = sha256_hex(raw_token.as_bytes());
-    let quota = TokenQuota {
-        user_id,
-        label: token_label,
-        allowed_models: Vec::new(),
-        request_limit: 0,
-        token_limit: 0,
-        requests_used: 0,
-        tokens_used: 0,
-        window_start: now,
-        window_seconds: 2_592_000,
-        max_budget_usd: 0.0,
-        spend_usd: 0.0,
-        budget_window_seconds: 0,
-        budget_reset_at: 0,
-        expires_at: 0,
-        enabled: true,
-    };
-    let key_hash = sha256_hex(format!("favilla-claim:{claim_hash}").as_bytes());
-    let req_hash = sha256_hex(format!("favilla-redeem:{claim_hash}:{token_hash}").as_bytes());
-    if let Err(error) = token_issuance::issue(&state.db, &key_hash, &req_hash, &token_hash, &quota)
-    {
-        let msg = match error {
-            token_issuance::IssueError::Database(m) => m,
-            _ => "failed to issue Favilla API key".to_string(),
-        };
-        return HttpResponse::error(500, msg);
-    }
     state
         .tokens
         .write()

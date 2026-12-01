@@ -55,7 +55,8 @@ pub(super) fn issue(
     }
 }
 
-fn issue_in_transaction(
+/// The caller owns an immediate write transaction and must roll it back on error.
+pub(super) fn issue_in_transaction(
     connection: &DbConnection,
     key_hash: &str,
     request_hash: &str,

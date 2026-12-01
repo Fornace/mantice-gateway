@@ -64,43 +64,100 @@ pub(super) fn lookup_claim(
     }
 }
 
-pub(super) fn consume_claim(
+pub(super) struct Redemption {
+    pub(super) base_url: String,
+    pub(super) raw_token: String,
+    pub(super) token_hash: String,
+    pub(super) quota: TokenQuota,
+}
+
+pub(super) fn redeem_claim(
     db: &Database,
     claim_hash: &str,
-    now: u64,
-) -> Result<Option<(String, String, String)>, String> {
+    device: Option<&str>,
+) -> Result<Option<Redemption>, String> {
     let conn = db.connect()?;
+    // Serialize the validity check and all issuance writes, including claim consumption.
     conn.exec("BEGIN IMMEDIATE")?;
-    let outcome = (|| -> Result<Option<(String, String, String)>, String> {
-        let mut select = conn.prepare(
-            "SELECT label, user_id, base_url FROM favilla_connect_claims
-             WHERE claim_hash=? AND consumed_at IS NULL AND expires_at>?",
-        )?;
-        select.bind_text(1, claim_hash)?;
-        select.bind_i64(2, now as i64)?;
-        if select.step()? != SQLITE_ROW {
-            return Ok(None);
-        }
-        let record = (select.text(0), select.text(1), select.text(2));
-        drop(select);
-        let mut update = conn.prepare(
-            "UPDATE favilla_connect_claims SET consumed_at=? WHERE claim_hash=? AND consumed_at IS NULL",
-        )?;
-        update.bind_i64(1, now as i64)?;
-        update.bind_text(2, claim_hash)?;
-        update.done()?;
-        Ok(Some(record))
-    })();
-    match outcome {
-        Ok(value) => {
-            conn.exec("COMMIT")?;
-            Ok(value)
-        }
-        Err(error) => {
-            let _ = conn.exec("ROLLBACK");
-            Err(error)
-        }
+    let result = redeem_in_transaction(&conn, claim_hash, device).and_then(|redemption| {
+        conn.exec("COMMIT")?;
+        Ok(redemption)
+    });
+    if result.is_err() {
+        let _ = conn.exec("ROLLBACK");
     }
+    result
+}
+
+fn redeem_in_transaction(
+    conn: &DbConnection,
+    claim_hash: &str,
+    device: Option<&str>,
+) -> Result<Option<Redemption>, String> {
+    let now = unix_seconds();
+    let mut select = conn.prepare(
+        "SELECT label, user_id, base_url FROM favilla_connect_claims
+         WHERE claim_hash=? AND consumed_at IS NULL AND expires_at>?",
+    )?;
+    select.bind_text(1, claim_hash)?;
+    select.bind_i64(2, now as i64)?;
+    if select.step()? != SQLITE_ROW {
+        return Ok(None);
+    }
+    let (label, user_id, base_url) = (select.text(0), select.text(1), select.text(2));
+    drop(select);
+
+    let raw_token = format!("mantice_{}", secure_random::secret()?);
+    let token_hash = sha256_hex(raw_token.as_bytes());
+    let mut user = conn.prepare(
+        "INSERT INTO users(id,name,plan,group_id,created_at) VALUES(?,'Favilla','default','',?)
+         ON CONFLICT(id) DO NOTHING",
+    )?;
+    user.bind_text(1, &user_id)?;
+    user.bind_i64(2, now as i64)?;
+    user.done()?;
+
+    let quota = TokenQuota {
+        user_id,
+        label: match device {
+            Some(name) => format!("{label} ({name})"),
+            None => label,
+        },
+        allowed_models: Vec::new(),
+        request_limit: 0,
+        token_limit: 0,
+        requests_used: 0,
+        tokens_used: 0,
+        window_start: now,
+        window_seconds: 2_592_000,
+        max_budget_usd: 0.0,
+        spend_usd: 0.0,
+        budget_window_seconds: 0,
+        budget_reset_at: 0,
+        expires_at: 0,
+        enabled: true,
+    };
+    let key_hash = sha256_hex(format!("favilla-claim:{claim_hash}").as_bytes());
+    let req_hash = sha256_hex(format!("favilla-redeem:{claim_hash}:{token_hash}").as_bytes());
+    token_issuance::issue_in_transaction(conn, &key_hash, &req_hash, &token_hash, &quota).map_err(
+        |error| match error {
+            token_issuance::IssueError::Database(message) => message,
+            _ => "failed to issue Favilla API key".to_string(),
+        },
+    )?;
+
+    let mut update = conn.prepare(
+        "UPDATE favilla_connect_claims SET consumed_at=? WHERE claim_hash=? AND consumed_at IS NULL",
+    )?;
+    update.bind_i64(1, now as i64)?;
+    update.bind_text(2, claim_hash)?;
+    update.done()?;
+    Ok(Some(Redemption {
+        base_url,
+        raw_token,
+        token_hash,
+        quota,
+    }))
 }
 
 pub(super) fn collect_routes_and_roles(state: &AppState) -> (Json, Json, usize) {
