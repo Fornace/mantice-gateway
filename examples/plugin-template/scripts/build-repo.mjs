@@ -46,7 +46,7 @@ await mkdir(out, { recursive: true });
 await writeFile(resolve(out, 'mantice-repo.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 await writeFile(resolve(out, 'index.html'), `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Echo Plugin</title>
+<link rel="icon" href="data:,"><title>Echo Plugin</title>
 <style>body{color:#172126;background:#f5f7f6;font:16px/1.5 system-ui,sans-serif;margin:12vh auto;padding:0 20px;max-width:36rem}h1{line-height:1.15}a{display:inline-block;background:#174b3a;color:white;font-weight:600;padding:10px 16px;border-radius:6px}label{display:block;margin:28px 0 6px}input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #53675c;border-radius:6px;font:inherit;color:inherit;background:white}</style>
 <main><h1>Echo Plugin</h1><p>Echo the last user message in Mantice.</p>
 <a href="${escape(gateway.href)}">Add to Mantice</a>

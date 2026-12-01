@@ -4,7 +4,7 @@ A zero-dependency Node.js plugin that echoes the last user message in Chat Compl
 
 ## Run locally
 
-From this directory, with Node.js 24+:
+Start your local Mantice gateway with `MANTICE_ALLOW_LOCAL_PLUGIN_REPOS=1` so it can fetch the example from loopback. Leave this setting off on public gateways. From this directory, with Node.js 24+:
 
 ```sh
 node scripts/build-repo.mjs
