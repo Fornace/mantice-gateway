@@ -79,6 +79,23 @@ impl Conversion<'_> {
                 // `oneOf` is `anyOf` plus an exclusivity Gemini cannot state.
                 "anyOf" | "oneOf" => {
                     if let Json::Array(variants) = value {
+                        // TypeBox and other JSON Schema clients encode a nullable T as
+                        // anyOf(T, null). Gemini validates the type on the property
+                        // itself. Retain T's complete schema there, including limits.
+                        if let [a, b] = variants.as_slice() {
+                            let nullable_value = if is_null_schema(a) {
+                                Some(b)
+                            } else if is_null_schema(b) {
+                                Some(a)
+                            } else {
+                                None
+                            };
+                            if let Some(value) = nullable_value {
+                                merge(&mut output, self.convert(value, depth + 1));
+                                output.insert("nullable".into(), Json::Bool(true));
+                                continue;
+                            }
+                        }
                         let converted = variants
                             .iter()
                             .map(|variant| self.convert(variant, depth + 1))
@@ -122,6 +139,10 @@ impl Conversion<'_> {
         self.active.pop();
         merge(output, converted);
     }
+}
+
+fn is_null_schema(schema: &Json) -> bool {
+    schema.get("type").and_then(Json::as_str) == Some("null")
 }
 
 fn resolve<'a>(root: &'a Json, pointer: &str) -> Option<&'a Json> {
