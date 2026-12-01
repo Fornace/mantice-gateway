@@ -1,19 +1,22 @@
 services:
   mantice:
     build: .
-    image: ghcr.io/fornace/mantice-gateway:latest
     container_name: mantice
     restart: unless-stopped
     ports:
-      - "${MANTICE_PORT:-8080}:8080"
+      - "${MANTICE_LISTEN_ADDRESS:-127.0.0.1}:${MANTICE_PORT:-8080}:8080"
     environment:
       BIND_ADDR: "0.0.0.0:8080"
-      WORKERS: "64"
-      WORKER_QUEUE_CAPACITY: "256"
+      WORKERS: "${WORKERS:-64}"
+      WORKER_QUEUE_CAPACITY: "${WORKER_QUEUE_CAPACITY:-256}"
       DATABASE_PATH: "/data/gateway.db"
       MANTICE_BATCH_FILES_DIR: "/data/batch-files"
-      MANTICE_ALLOW_FRESH_INSTALL: "1"
+      MANTICE_ALLOW_FRESH_INSTALL: "${MANTICE_ALLOW_FRESH_INSTALL:-1}"
       MANTICE_SETUP_TOKEN: "${MANTICE_SETUP_TOKEN:-}"
+      MANTICE_PUBLIC_URL: "${MANTICE_PUBLIC_URL:-}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
+      ADMIN_PASSWORD_SHA256: "${ADMIN_PASSWORD_SHA256:-}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
     networks:
       - mantice-net
     logging:

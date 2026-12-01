@@ -132,14 +132,7 @@ pub(crate) fn run() -> Result<(), String> {
             setup_required: true,
         }
     } else {
-        eprintln!("warning: ADMIN_TOKEN uses the development default");
-        eprintln!("warning: ADMIN_PASSWORD_SHA256 uses the development password change-me");
-        AdminCredentials {
-            username: env_username.unwrap_or_else(|| "admin".to_string()),
-            password_hash: sha256_hex(b"change-me"),
-            token_hash: sha256_hex(b"change-me"),
-            setup_required: false,
-        }
+        return Err("no admin credentials configured; restore the configured database or supply ADMIN_TOKEN or ADMIN_PASSWORD_SHA256".to_string());
     };
     let circuit_sync_cursor = route_circuit_sync::latest_id(&db)?;
     let circuit_writer = route_failure_events::CircuitWriter::new(db.clone())?;

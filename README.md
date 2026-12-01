@@ -13,12 +13,9 @@
 ## Quick start (Docker)
 
 ```bash
-docker run -d \
-  --name mantice \
-  -p 8080:8080 \
-  -v mantice_data:/data \
-  -e MANTICE_ALLOW_FRESH_INSTALL=1 \
-  ghcr.io/fornace/mantice-gateway:latest
+git clone https://github.com/Fornace/mantice-gateway.git
+cd mantice-gateway
+docker compose up --build -d
 ```
 
 Open `http://localhost:8080` in your browser:
@@ -32,15 +29,7 @@ Open `http://localhost:8080` in your browser:
 
 Host bind mounts (`-v /srv/mantice:/data`) are automatically initialized with writable permissions on startup. For long-running containers, add `--log-opt max-size=10m --log-opt max-file=3` to keep container logs bounded.
 
-## Docker Compose
-
-```bash
-git clone https://github.com/Fornace/mantice-gateway.git
-cd mantice-gateway
-docker compose up -d
-```
-
-Open `http://localhost:8080/setup` to finish setup.
+The Compose service listens on `127.0.0.1:8080` by default. On a server, access it through an SSH tunnel or an HTTPS reverse proxy. To publish on a different interface, set `MANTICE_LISTEN_ADDRESS` in `.env` and set `MANTICE_SETUP_TOKEN` before first boot.
 
 ## Send your first request
 
@@ -112,7 +101,7 @@ Run the test suite:
 
 ## Configuration
 
-Copy `.env.example` to `.env` to customize bind address, database path, worker concurrency (`WORKERS`, default `clamp(cores * 8, 64, 256)`; `WORKER_QUEUE_CAPACITY`, default `256`), `MANTICE_PUBLIC_URL` (public base URL used in Favilla connect links), or optional pre-seeded admin credentials. For production behind a TLS reverse proxy, set `MANTICE_ALLOW_FRESH_INSTALL=0` after initial setup so `/setup` stays closed and session cookies use `__Host-` + `Secure`.
+For Docker Compose, copy `.env.example` to `.env` to set the published address and port, worker limits, admin credentials, or `MANTICE_PUBLIC_URL` for Favilla pairing links. Behind an HTTPS reverse proxy, set `MANTICE_ALLOW_FRESH_INSTALL=0` after creating the admin account and configuring a provider, deployment, and route. Run `docker compose up -d` to apply the settings.
 
 ## External plugins
 
