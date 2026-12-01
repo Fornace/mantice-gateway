@@ -144,24 +144,46 @@ fn error(reason: Option<&str>, policy: bool) -> Json {
     ])
 }
 
-pub(crate) fn normalize(provider_shape: &str, response: CurlResponse) -> CurlResponse {
-    if !(200..300).contains(&response.status) || !matches!(provider_shape, "gemini") {
-        return response;
+pub(crate) fn normalize(provider_shape: &str, mut response: CurlResponse) -> CurlResponse {
+    if provider_shape == "gemini" {
+        normalize_payload(&mut response, |value| Ok(value));
+    }
+    response
+}
+
+/// Check the wire error envelope first, then the provider's candidate payload.
+/// Keep successful response bytes untouched for downstream extraction.
+pub fn normalize_payload(
+    response: &mut CurlResponse,
+    unpack: impl FnOnce(&Json) -> Result<&Json, String>,
+) {
+    if !(200..300).contains(&response.status) {
+        return;
     }
     let Ok(parsed) = Json::parse(&response.body) else {
-        return response;
+        return;
     };
     if let Some(error) = upstream_event_error::from_event(&parsed) {
-        return CurlResponse {
-            status: upstream_event_error::status(&error),
-            content_type: "application/json".into(),
-            body: upstream_event_error::encode(error).into_bytes(),
-            ..response
-        };
+        response.status = upstream_event_error::status(&error);
+        response.content_type = "application/json".into();
+        response.body = upstream_event_error::encode(error).into_bytes();
+        return;
     }
-    let value = &parsed;
+    let value = match unpack(&parsed) {
+        Ok(value) => value,
+        Err(message) => {
+            response.status = 502;
+            response.content_type = "application/json".into();
+            response.body = upstream_event_error::encode(object([
+                ("code", Json::string("upstream_invalid_response")),
+                ("message", Json::string(message)),
+            ]))
+            .into_bytes();
+            return;
+        }
+    };
     let Some(error) = rejection(value) else {
-        return response;
+        return;
     };
     let status = upstream_event_error::status(&error);
     let mut body = Json::object();
@@ -169,12 +191,9 @@ pub(crate) fn normalize(provider_shape: &str, response: CurlResponse) -> CurlRes
     if let Some(usage) = value.get("usageMetadata") {
         body.insert("usageMetadata".into(), usage.clone());
     }
-    CurlResponse {
-        status,
-        content_type: "application/json".into(),
-        body: Json::Object(body).encode().into_bytes(),
-        ..response
-    }
+    response.status = status;
+    response.content_type = "application/json".into();
+    response.body = Json::Object(body).encode().into_bytes();
 }
 
 #[cfg(test)]

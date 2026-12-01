@@ -7,10 +7,9 @@ pub(super) fn normalize(
     mut response: CurlResponse,
 ) -> CurlResponse {
     plugin::active_plugin().normalize_upstream(provider_shape, &mut response);
-    let shape_name = plugin::active_plugin()
-        .response_shape(provider_shape)
-        .unwrap_or(provider_shape);
-    let mut response = gemini_terminal::normalize(shape_name, response);
+    // Validate the actual wire format. A plugin can map its inner payload
+    // to Gemini for extraction while keeping a different outer envelope.
+    let mut response = gemini_terminal::normalize(provider_shape, response);
     if !(200..300).contains(&response.status)
         || !matches!(
             shape,
