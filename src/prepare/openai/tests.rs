@@ -2,6 +2,7 @@ use super::*;
 
 fn provider() -> ProviderConfig {
     ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "test".into(),
         name: "test".into(),

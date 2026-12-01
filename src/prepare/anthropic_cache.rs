@@ -188,6 +188,7 @@ mod cache_tests {
             return;
         };
         let config = ProviderConfig {
+            plugin_id: None,
             owner: None,
             id: "live-anthropic".into(),
             name: "Live Anthropic".into(),

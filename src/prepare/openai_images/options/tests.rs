@@ -6,6 +6,7 @@ const MASK: &str = "data:image/png;base64,TUFTSw==";
 
 fn config() -> ProviderConfig {
     ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "openai-test".into(),
         name: "OpenAI test".into(),

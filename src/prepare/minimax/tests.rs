@@ -2,6 +2,7 @@ use super::*;
 
 fn prepared(body: &str) -> Result<Json, String> {
     let config = ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "minimax-direct".into(),
         name: "minimax-direct".into(),

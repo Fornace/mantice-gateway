@@ -13,6 +13,7 @@ pub(super) struct ReasoningStreamAdapter {
     api: String,
     frames: crate::sse::Frames,
     reasoning_started: bool,
+    terminal: bool,
     pub(super) policy_filtered: bool,
     adapter: provider_adapters::StreamAdapter,
 }
@@ -32,6 +33,7 @@ impl ReasoningStreamAdapter {
             api,
             frames: crate::sse::Frames::new(),
             reasoning_started: false,
+            terminal: false,
             policy_filtered: false,
             adapter: provider_adapters::StreamAdapter::new(adapter),
         }
@@ -39,10 +41,26 @@ impl ReasoningStreamAdapter {
 
     pub(super) fn transform(&mut self, bytes: &[u8]) -> Vec<u8> {
         let mut output = String::new();
+        if self.terminal {
+            return Vec::new();
+        }
         for block in self.frames.push(bytes) {
-            self.transform_block(&String::from_utf8_lossy(&block), &mut output);
+            let block = String::from_utf8_lossy(&block);
+            self.transform_block(&block, &mut output);
+            if super::terminal::protocol_end_frame(&self.api, &block) {
+                self.terminal = true;
+                break;
+            }
         }
         output.into_bytes()
+    }
+
+    pub(super) fn exceeded(&self) -> bool {
+        self.frames.exceeded() && !self.terminal
+    }
+
+    pub(super) fn terminal(&self) -> bool {
+        self.terminal
     }
 
     pub(super) fn finish(&mut self) -> Vec<u8> {

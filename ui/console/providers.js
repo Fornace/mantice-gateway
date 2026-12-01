@@ -89,7 +89,7 @@ export function openAdd() {
   epoch++; auth?.forEach(controller => controller.destroy());
   Object.assign(state, {
     step: 'pick', mode: 'add', presetSlug: null, id: '', name: '',
-    kind: 'openai', protocol: 'openai', base_url: '', auth_kind: 'bearer',
+    kind: 'openai', plugin_id: null, protocol: 'openai', base_url: '', auth_kind: 'bearer',
     timeout_ms: 0, enabled: true, credMode: 'env', envName: '', pasted: '',
     workspace: '', workspaceDirty: false,
     credentialEditable: true, credentialDirty: true,
@@ -105,14 +105,14 @@ export function openEdit(provider, { focusCredential = false } = {}) {
   const cred = readCredential(provider.auth_kind, credential);
   Object.assign(state, {
     step: 'form', mode: 'edit', presetSlug: inferPreset(provider),
-    id: provider.id, name: provider.name, kind: provider.kind,
+    id: provider.id, name: provider.name, kind: provider.kind, plugin_id: provider.plugin_id,
     protocol: provider.protocol, base_url: provider.base_url,
     auth_kind: provider.auth_kind, timeout_ms: provider.timeout_ms,
     enabled: provider.enabled, credMode: cred.credMode, envName: cred.envName,
     pasted: cred.pasted, workspace: cred.workspace || '', workspaceDirty: false,
     credentialEditable: genericCredentialEditable(provider), credentialDirty: false,
     probe: null, discovered: [], selected: new Set(), saved: true,
-    discoveryLoading: false, discoveryEmpty: false, discoveryError: null, authReady: false, authDiscoveryKey: null,
+    discoveryLoading: false, discoveryEmpty: false, discoveryError: null, authReady: provider.credential_configured === true, authDiscoveryKey: null,
   });
   open(); paint(); focusDrawer();
   if (focusCredential) requestAnimationFrame(() => (document.getElementById('f-paste') || document.getElementById('f-env'))?.focus());
@@ -137,7 +137,7 @@ function pick(slug) {
   const id = slug ? newAccountId(preset) : '';
   Object.assign(state, {
     step: 'form', presetSlug: slug || null, name: preset.name,
-    kind: preset.kind, protocol: preset.protocol, base_url: preset.base_url,
+    kind: preset.kind, plugin_id: preset.plugin_id, protocol: preset.protocol, base_url: preset.base_url,
     auth_kind: preset.auth_kind, id,
     envName: suggestEnvName(id, preset.auth_kind),
     credMode: 'env', pasted: '', workspace: '', workspaceDirty: false,

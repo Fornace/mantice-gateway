@@ -4,24 +4,25 @@ import { createExternalAuth } from './plugin-auth.js';
 
 let providerTypes = [];
 const post = value => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+const interactiveType = provider => providerTypes.find(type => type.id === provider.kind && type.pluginId === provider.plugin_id && type.authMode === 'interactive');
 const pluginPath = id => `/admin/plugins/${encodeURIComponent(id)}`;
 const iconButton = (icon, label, attrs = '') => `<button type="button" class="icon-button" title="${label}" aria-label="${label}" ${attrs}>${iconSvg(icon)}</button>`;
 
 export const externalPlugin = {
   get providerPresets() {
     return providerTypes.map(type => ({
-      slug: `ext-${type.id}`, name: type.name || type.id, kind: type.id,
+      slug: `ext-${type.id}`, name: type.name || type.id, kind: type.id, plugin_id: type.pluginId,
       base_url: type.baseUrl || `plugin://${type.id}`, protocol: 'plugin',
       auth_kind: type.authMode === 'credential' ? 'bearer' : 'none',
       blurb: type.authMode === 'interactive' ? 'Sign in' : '',
     }));
   },
   providerAccount(provider) {
-    const kind = providerTypes.find(type => type.id === provider.kind && type.authMode === 'interactive');
+    const kind = interactiveType(provider);
     if (kind) return { preset: `ext-${kind.id}`, label: 'Sign in' };
   },
   createProviderAuth(deps) {
-    return createExternalAuth(deps, provider => providerTypes.find(type => type.id === provider.kind && type.authMode === 'interactive'));
+    return createExternalAuth(deps, interactiveType);
   },
 };
 
@@ -80,7 +81,7 @@ export function mountPlugins({ api, escapeHtml: esc, toast, refresh }) {
     content.innerHTML = `<form data-plugin-form>
       <label class="composer-field">${type === 'repo' ? 'Repository URL' : 'Server URL'}<input name="url" type="url" required placeholder="https://" value="${esc(spec?.url || '')}"></label>
       ${type === 'repo' ? '' : '<label class="composer-field">Token <small>Optional</small><input name="token" type="password" autocomplete="off"></label>'}
-      <button class="primary" type="submit">${type === 'repo' ? 'Subscribe' : 'Connect'}</button>
+      <button class="primary" type="submit">${type === 'repo' ? 'Add' : 'Connect'}</button>
     </form>${type === 'repo' ? '<div data-plugin-catalog></div>' : ''}`;
     if (type === 'repo') catalog();
     if (!dialog.open) dialog.showModal();
@@ -185,15 +186,9 @@ export function mountPlugins({ api, escapeHtml: esc, toast, refresh }) {
     if (url && url !== openedLink) {
       openedLink = url;
       dialogView('repo', { url });
-      await busy(async () => {
-        const previewNode = document.createElement('p');
-        const preview = await api('/admin/plugins/repos/preview', post({ url }));
-        if (!dialog.open || view !== 'repo' || content.querySelector('[name=url]')?.value !== url) return;
-        previewNode.textContent = `${preview.name}: ${preview.plugins.map(plugin => plugin.name).join(', ') || 'No plugins'}`;
-        content.querySelector('[data-plugin-form]').after(previewNode);
-        await load(); catalog();
-      });
-    } else await load();
+    }
+    await load();
+    if (dialog.open && view === 'repo') catalog();
   }
   const onView = event => {
     if (event.detail.view === 'providers') enter();

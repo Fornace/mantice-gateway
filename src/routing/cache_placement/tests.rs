@@ -4,6 +4,7 @@ fn candidate(group: &str, priority: u64, provider: &str, deployment_id: &str) ->
     Candidate {
         provider: Arc::new(Provider {
             config: RwLock::new(ProviderConfig {
+                plugin_id: None,
                 owner: None,
                 id: provider.to_string(),
                 name: provider.to_string(),

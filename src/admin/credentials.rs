@@ -72,7 +72,7 @@ pub(crate) fn generic_credential_editable(config: &ProviderConfig) -> bool {
         });
     plugin::active_plugin()
         .credential_editable(config)
-        .unwrap_or(supported && safe_shape)
+        .unwrap_or(!plugin_servers::external_account(config) && supported && safe_shape)
 }
 
 pub(crate) fn merge_kept_credentials(incoming: &mut Json, existing: &Json) {

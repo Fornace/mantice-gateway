@@ -38,11 +38,14 @@ pub(crate) fn setup_required(state: &AppState) -> bool {
         .setup_required
 }
 
-pub(crate) fn setup_redirect() -> HttpResponse {
-    let mut response = HttpResponse::text(303, "text/plain; charset=utf-8", Vec::new());
-    response
-        .headers
-        .push(("Location".to_string(), "/setup".to_string()));
+pub(crate) fn setup_redirect(next: Option<&str>) -> HttpResponse {
+    let next = super::login_page::setup_next(next);
+    let location = if next == "/routes" {
+        "/setup".into()
+    } else {
+        format!("/setup?next={}", super::login_page::url_encode_query(&next))
+    };
+    let mut response = HttpResponse::redirect(303, &location);
     response
         .headers
         .push(("Cache-Control".to_string(), "no-store".to_string()));

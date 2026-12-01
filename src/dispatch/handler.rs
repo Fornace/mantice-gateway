@@ -65,7 +65,7 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
     }
     if path == "/login" {
         if setup_required(state) {
-            return setup_redirect();
+            return setup_redirect(request_query(&request).get("next").map(String::as_str));
         }
         if request.method == "GET" {
             return handle_login_page(state, &request, None, 200);
@@ -89,7 +89,7 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
     }
     if request.method == "GET" && is_spa_path(path) {
         if setup_required(state) && is_browser_navigation(&request) {
-            return setup_redirect();
+            return setup_redirect(Some(&request.path));
         }
         if !is_admin(state, &request) && is_browser_navigation(&request) {
             return login_redirect(&request.path);

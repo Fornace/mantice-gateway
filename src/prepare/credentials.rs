@@ -29,6 +29,9 @@ pub fn apply_provider_auth(
     if let Some(result) = plugin::active_plugin().apply_auth(config, headers) {
         return result;
     }
+    if plugin_servers::external_account(config) {
+        return Err("plugin credentials require the owning plugin transport".into());
+    }
     let key = anthropic_credential_key(config);
     match config
         .auth_kind
@@ -121,7 +124,7 @@ pub fn provider_credentials_configured(config: &ProviderConfig) -> bool {
     if let Some(configured) = plugin::active_plugin().credentials_configured(config) {
         return configured;
     }
-    if config.protocol == "plugin" {
+    if plugin_servers::external_account(config) {
         return false;
     }
     let present =

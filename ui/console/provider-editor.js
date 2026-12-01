@@ -18,7 +18,8 @@ export function inferPreset(provider) {
 }
 
 export function newAccountId(preset) {
-  return `${preset.slug}-${crypto.randomUUID()}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `${preset.slug}-${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function genericCredentialEditable(provider) {
@@ -47,6 +48,7 @@ export function providerPayload(state, probe = false) {
     timeout_ms: probe ? Math.min(state.timeout_ms || 30000, 30000) : state.timeout_ms,
     enabled: probe ? true : state.enabled,
   };
+  if (state.plugin_id) payload.plugin_id = state.plugin_id;
   if (state.mode === 'add') {
     payload.credential = accountFor(state) || state.auth_kind === 'none' ? {} : buildCredential({
       authKind: state.auth_kind, credMode: state.credMode, envName: state.envName,

@@ -67,6 +67,29 @@ pub fn read_request(
     stream: &mut TcpStream,
     timeouts: HttpReadTimeouts,
 ) -> Result<HttpRequest, RequestReadError> {
+    read_request_inner(
+        stream,
+        timeouts,
+        None::<fn(&HttpRequest) -> Result<usize, HttpResponse>>,
+    )
+}
+
+/// Opt in to header-only admission and a decoded body limit in bytes. Admission
+/// runs once after parsing the headers, before body reads or `100 Continue`.
+/// The callback sees an empty body; returning a response rejects the request.
+pub fn read_request_with_admission(
+    stream: &mut TcpStream,
+    timeouts: HttpReadTimeouts,
+    admit: impl FnOnce(&HttpRequest) -> Result<usize, HttpResponse>,
+) -> Result<HttpRequest, RequestReadError> {
+    read_request_inner(stream, timeouts, Some(admit))
+}
+
+fn read_request_inner(
+    stream: &mut TcpStream,
+    timeouts: HttpReadTimeouts,
+    admit: Option<impl FnOnce(&HttpRequest) -> Result<usize, HttpResponse>>,
+) -> Result<HttpRequest, RequestReadError> {
     let malformed = |message: &str| RequestReadError::Malformed(message.to_string());
     let mut buffer = Vec::with_capacity(8192);
     let mut temporary = [0_u8; 8192];
@@ -75,14 +98,24 @@ pub fn read_request(
         "request header timeout: intake deadline exceeded",
     );
     let header_end = loop {
-        let read = header_deadline
-            .read(stream, &mut temporary)
-            .map_err(|error| header_deadline.error(error))?;
+        let scan_start = buffer.len().saturating_sub(3);
+        let read = if admit.is_some() {
+            read_header_bytes(
+                stream,
+                &header_deadline,
+                &buffer[scan_start..],
+                &mut temporary,
+            )
+        } else {
+            header_deadline.read(stream, &mut temporary)
+        }
+        .map_err(|error| header_deadline.error(error))?;
         if read == 0 {
             return Err(malformed("client closed before request"));
         }
         buffer.extend_from_slice(&temporary[..read]);
-        if let Some(index) = find_bytes(&buffer, b"\r\n\r\n") {
+        if let Some(index) = find_bytes(&buffer[scan_start..], b"\r\n\r\n") {
+            let index = scan_start + index;
             if index + 4 > MAX_HEADER_BYTES {
                 return Err(malformed("request headers too large"));
             }
@@ -161,9 +194,16 @@ pub fn read_request(
         headers,
         body: Vec::new(),
     };
+    let body_limit = admit
+        .map(|admit| admit(&request))
+        .transpose()
+        .map_err(|r| RequestReadError::Rejected(Box::new(r)))?;
+    if body_limit.is_some_and(|limit| content_length > limit) {
+        return Err(body_too_large());
+    }
     if chunked {
         continue_if_expected(stream, &request)?;
-        request.body = chunked::read(stream, buffer.split_off(header_end), timeouts)?;
+        request.body = chunked::read(stream, buffer.split_off(header_end), timeouts, body_limit)?;
         request.headers.remove("transfer-encoding");
         request.headers.remove("trailer");
         request
@@ -206,6 +246,46 @@ pub fn read_request(
     buffer.truncate(content_length);
     request.body = buffer;
     Ok(request)
+}
+
+// Peek at most one scratch buffer, then consume only header bytes. A delimiter
+// spanning two reads can start anywhere in the previous three bytes.
+fn read_header_bytes(
+    stream: &mut TcpStream,
+    deadline: &ReadDeadline,
+    suffix: &[u8],
+    scratch: &mut [u8],
+) -> std::io::Result<usize> {
+    let count = loop {
+        stream.set_read_timeout(Some(deadline.remaining()?))?;
+        match stream.peek(scratch) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            result => break result?,
+        }
+    };
+    let delimiter = b"\r\n\r\n";
+    let end = (1..=suffix.len())
+        .rev()
+        .find_map(|overlap| {
+            (suffix.ends_with(&delimiter[..overlap])
+                && scratch[..count].starts_with(&delimiter[overlap..]))
+            .then_some(delimiter.len() - overlap)
+        })
+        .or_else(|| find_bytes(&scratch[..count], delimiter).map(|i| i + delimiter.len()))
+        .unwrap_or(count);
+    let mut consumed = 0;
+    while consumed < end {
+        let read = deadline.read(stream, &mut scratch[consumed..end])?;
+        if read == 0 {
+            return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof));
+        }
+        consumed += read;
+    }
+    Ok(consumed)
+}
+
+fn body_too_large() -> RequestReadError {
+    RequestReadError::Rejected(Box::new(HttpResponse::error(413, "request body too large")))
 }
 
 fn continue_if_expected(

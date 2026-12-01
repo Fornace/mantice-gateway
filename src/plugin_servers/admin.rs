@@ -45,6 +45,10 @@ fn route(
     let method = request.method.as_str();
     if let [id, "proxy", rest @ ..] = parts.as_slice() {
         repo::id(id).map_err(bad)?;
+        let _guard = runtime.lifecycle.lock().expect("plugin lifecycle lock");
+        if !state.generation.control_writes_enabled() {
+            return Err(HttpResponse::error(503, "plugin changes are paused"));
+        }
         return Ok(proxy::admin(runtime, state, request, id, &rest.join("/")));
     }
     if let [id, "auth", "start" | "status" | "callback"] | [id, "quotas"] = parts.as_slice() {
@@ -56,7 +60,11 @@ fn route(
         ) {
             return Err(HttpResponse::error(405, "unsupported plugin admin method"));
         }
-        return Ok(proxy::auth(runtime, state, request, id, &operation));
+        return Ok(if operation == "quotas" {
+            proxy::quotas(runtime, state, request, id, &operation)
+        } else {
+            auth::handle(runtime, state, request, id, &operation)
+        });
     }
     if method == "GET" && path.is_empty() {
         return list(runtime, state);
@@ -94,7 +102,7 @@ fn route(
         }
         ("DELETE", ["repos", id]) => {
             repo::id(id).map_err(bad)?;
-            store::delete(db, true, id).map_err(internal)?;
+            store::delete_repo(db, id).map_err(internal)?;
             ok()
         }
         ("POST", ["install"]) => install(runtime, state, &body(request)?),
@@ -106,14 +114,29 @@ fn route(
                 .position(|row| row.id == *id)
                 .ok_or_else(missing)?;
             if method == "DELETE" {
-                runtime.stop(id);
-                if rows[index].mode == "binary" {
-                    supervisor::remove(db, id).map_err(internal)?;
-                }
-                store::delete(db, false, id).map_err(internal)?;
-                rows.remove(index);
+                let _routing = state.routing_update.lock().expect("routing update lock");
+                let mut registry = state.routing.read().expect("routing lock").clone();
+                let quarantined = accounts::quarantine(&mut registry, &rows[index]);
+                store::uninstall(db, id, &quarantined).map_err(internal)?;
+                runtime.forget(id);
+                let removed = rows.remove(index);
                 runtime.publish(&rows);
-                return ok();
+                apply_routing_snapshot(state, registry);
+                let cleanup_error = if removed.mode == "binary" {
+                    supervisor::remove(db, id).err().unwrap_or_default()
+                } else {
+                    String::new()
+                };
+                if !cleanup_error.is_empty() {
+                    eprintln!("plugin {id} uninstall cleanup: {cleanup_error}");
+                }
+                return Ok(HttpResponse::json(
+                    200,
+                    object([
+                        ("ok", Json::Bool(true)),
+                        ("lastError", Json::string(cleanup_error)),
+                    ]),
+                ));
             }
             let mut row = rows[index].clone();
             if parts[1] == "toggle" {
@@ -124,12 +147,15 @@ fn route(
             } else if !row.enabled {
                 return Err(conflict("enable the plugin before restarting"));
             }
-            runtime.launch(state, &mut row, &rows);
+            row.status = "stopped".into();
+            row.last_error.clear();
+            row.updated_at = unix_seconds();
             store::save_plugin(db, &row).map_err(internal)?;
-            let result = row.json();
+            runtime.forget(id);
             rows[index] = row;
-            runtime.publish(&rows);
-            Ok(HttpResponse::json(200, result))
+            runtime.reconcile(state, &rows, false);
+            runtime.status(&mut rows[index]);
+            Ok(HttpResponse::json(200, rows[index].json()))
         }
         _ => Err(missing()),
     }
@@ -139,16 +165,9 @@ fn list(runtime: &ExternalPluginRuntime, state: &AppState) -> Reply {
     let repos = store::repositories(&state.db).map_err(internal)?;
     let mut rows = store::installed(&state.db).map_err(internal)?;
     // Use the last observed readiness; listing does not call plugin servers.
-    let endpoints = runtime.endpoints.read().expect("plugin endpoints lock");
     let mut kinds = Vec::new();
     for row in &mut rows {
-        if row.enabled && endpoints.contains_key(&row.id) {
-            row.status = "healthy".into();
-            row.last_error.clear();
-        }
-        if row.status == "healthy" && !endpoints.contains_key(&row.id) {
-            row.status = "stopped".into();
-        }
+        runtime.status(row);
         if !row.enabled {
             continue;
         }
@@ -279,6 +298,7 @@ fn install(runtime: &ExternalPluginRuntime, state: &AppState, input: &Json) -> R
         row.status = "healthy".into();
         store::save_plugin(db, &row).map_err(internal)?;
         runtime.ready(&row, endpoint, child);
+        runtime.record_install(&row);
         Ok(HttpResponse::json(201, row.json()))
     })();
     if result.is_err()

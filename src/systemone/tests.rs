@@ -83,6 +83,7 @@ fn request_validation_names_the_field() {
 #[test]
 fn only_a_provider_that_declares_systemone_can_serve_it() {
     let mut config = ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "typesafe-jev".to_string(),
         name: "TypeSafe Jev".to_string(),

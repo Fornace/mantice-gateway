@@ -10,11 +10,15 @@ pub fn payload(block: &str) -> Option<String> {
     (!values.is_empty()).then(|| values.join("\n"))
 }
 
+pub(crate) const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const FRAME_TOO_LARGE: &str = "upstream SSE frame exceeds the byte limit";
+
 #[derive(Default)]
 pub struct Frames {
     pending: Vec<u8>,
     after_cr: bool,
     first: bool,
+    exceeded: bool,
 }
 
 impl Frames {
@@ -27,11 +31,19 @@ impl Frames {
 
     pub fn push(&mut self, bytes: &[u8]) -> Vec<Vec<u8>> {
         let mut frames = Vec::new();
+        if self.exceeded {
+            return frames;
+        }
         for &byte in bytes {
             let skip_lf = self.after_cr && byte == b'\n';
             self.after_cr = byte == b'\r';
             if skip_lf {
                 continue;
+            }
+            if self.pending.len() >= MAX_FRAME_BYTES {
+                self.pending.clear();
+                self.exceeded = true;
+                break;
             }
             self.pending.push(if self.after_cr { b'\n' } else { byte });
             if self.pending.ends_with(b"\n\n") {
@@ -45,6 +57,10 @@ impl Frames {
             }
         }
         frames
+    }
+
+    pub fn exceeded(&self) -> bool {
+        self.exceeded
     }
 
     pub fn pending_len(&self) -> usize {
@@ -86,6 +102,22 @@ mod tests {
             output,
             vec!["data: 🦀".as_bytes().to_vec(), b"data: next".to_vec()]
         );
+    }
+
+    #[test]
+    fn caps_pending_bytes_but_not_the_sum_of_complete_events() {
+        let mut frames = Frames::new();
+        let body = vec![b'x'; MAX_FRAME_BYTES - 2];
+        for _ in 0..3 {
+            assert!(frames.push(&body).is_empty());
+            assert_eq!(frames.push(b"\n\n")[0], body);
+        }
+        assert!(!frames.exceeded());
+        frames.push(&vec![b'x'; MAX_FRAME_BYTES]);
+        assert_eq!(frames.pending_len(), MAX_FRAME_BYTES);
+        assert!(frames.push(b"x\n\ndata: [DONE]\n\n").is_empty());
+        assert!(frames.exceeded());
+        assert_eq!(frames.pending_len(), 0);
     }
 
     #[test]

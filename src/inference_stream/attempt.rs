@@ -33,6 +33,7 @@ pub(super) fn request(
     let attempt_started = Instant::now();
     let mut usage_capture = usage_capture::UsageCapture::default();
     let mut transform = Transform::for_prepared(prepared, model, settings.shape);
+    let api = provider_adapters::upstream_api(prepared, settings.shape);
     let mut relay = |event| match event {
         upstream_http::StreamEvent::Headers {
             status: upstream_status,
@@ -62,10 +63,13 @@ pub(super) fn request(
                     return upstream_http::StreamControl::Complete;
                 }
                 let transformed = pushed.output;
-                let done = terminal::has_done_event(&transformed);
-                let failed = transform.failure_reason().is_some();
+                let done = transform.terminal()
+                    || (matches!(&transform, Transform::Plugin(_))
+                        && terminal::protocol_end(&api, &pushed.boundary));
+                let chat_done = terminal::protocol_end("openai-chat", &transformed);
+                let failed = transform.failure_reason().is_some() || transform.exceeded();
                 let mut output = Vec::new();
-                if done && !failed {
+                if chat_done && !failed {
                     let inject = admin_inject::take(state);
                     if let Some(command) = inject {
                         let escaped = Json::string(format!("\n\n{command}")).encode();
@@ -77,7 +81,7 @@ pub(super) fn request(
                 }
                 output.extend_from_slice(&transformed);
                 if output.is_empty() {
-                    if failed {
+                    if done || failed {
                         upstream_http::StreamControl::Complete
                     } else {
                         upstream_http::StreamControl::Continue
@@ -140,24 +144,28 @@ pub(super) fn request(
     .streaming(&mut relay);
     if response.is_ok() && (200..300).contains(&status) {
         let mut tail = transform.finish();
-        if committed
-            && matches!(&transform, Transform::Relay { .. })
+        let protocol_error = if transform.exceeded() {
+            Some(sse::FRAME_TOO_LARGE)
+        } else if matches!(&transform, Transform::Relay { .. })
             && transform.failure_reason() == Some(terminal::TRUNCATED)
         {
+            Some(terminal::TRUNCATED)
+        } else {
+            None
+        };
+        if committed && let Some(message) = protocol_error {
+            let code = if transform.exceeded() {
+                "upstream_stream_frame_too_large"
+            } else {
+                "upstream_stream_truncated"
+            };
             tail.extend_from_slice(&match settings.shape {
-                ClientShape::OpenAiResponses => error_contract::responses_failed_event_body(
-                    "server_error",
-                    "upstream_stream_truncated",
-                    terminal::TRUNCATED,
-                    None,
-                ),
-                ClientShape::Anthropic => {
-                    terminal::anthropic_error_terminal_stream(terminal::TRUNCATED)
+                ClientShape::OpenAiResponses => {
+                    error_contract::responses_failed_event_body("server_error", code, message, None)
                 }
+                ClientShape::Anthropic => terminal::anthropic_error_terminal_stream(message),
                 _ => responses_chat_stream::ResponsesChatStream::error_terminal_stream(
-                    model,
-                    "error",
-                    terminal::TRUNCATED,
+                    model, "error", message,
                 ),
             });
         }
@@ -187,7 +195,9 @@ pub(super) fn request(
         }
     });
     let upstream_failed = transform
-        .failure_reason()
+        .exceeded()
+        .then_some(sse::FRAME_TOO_LARGE)
+        .or_else(|| transform.failure_reason())
         .filter(|_| response.is_ok() && (200..300).contains(&status))
         .map(str::to_string);
     Outcome {

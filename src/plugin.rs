@@ -118,12 +118,14 @@ hooks! {
         fn normalize_upstream(_shape: &str, _response: &mut CurlResponse);
         fn on_routing_reload(_state: &AppState, _registry: &RoutingRegistry);
         fn on_server_stop();
+        fn on_deploy_freeze();
         fn on_background_tick(_state: &AppState);
         fn on_rejection(_config: &ProviderConfig, _deployment: &DeploymentConfig, _response: &CurlResponse);
     }
     fallible {
         fn on_db_open(_db: &Database);
         fn on_server_start(_state: &Arc<AppState>);
+        fn on_deploy_activate(_state: &AppState);
         fn on_provider_deleted(_state: &AppState, _id: &str);
         fn validate_routing(_registry: &RoutingRegistry);
     }

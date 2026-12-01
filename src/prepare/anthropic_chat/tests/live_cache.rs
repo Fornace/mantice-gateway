@@ -14,6 +14,7 @@ fn live_translated_tool_conversation_writes_then_reads_prompt_cache() {
         return;
     };
     let config = ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "live-anthropic".into(),
         name: "Live Anthropic".into(),

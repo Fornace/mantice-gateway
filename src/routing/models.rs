@@ -198,6 +198,9 @@ pub(crate) fn provider_supports_shape(config: &ProviderConfig, shape: ClientShap
     if let Some(supported) = plugin::active_plugin().provider_supports_shape(config, shape) {
         return supported;
     }
+    if plugin_servers::external_account(config) {
+        return false;
+    }
     match shape {
         ClientShape::AudioSpeech => {
             config.protocol == "openai" || matches!(config.kind.as_str(), "elevenlabs" | "cartesia")

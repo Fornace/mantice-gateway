@@ -213,6 +213,10 @@ pub(crate) fn preserve_registry_credentials(
             .find(|existing| existing.id == provider.id)
         {
             provider.credential = existing.credential.clone();
+            // Old registry clients may omit the owner. Never detach credentials.
+            if provider.plugin_id.is_none() {
+                provider.plugin_id.clone_from(&existing.plugin_id);
+            }
         }
     }
 }
@@ -223,6 +227,7 @@ mod tests {
 
     fn provider(credential: Json) -> ProviderConfig {
         ProviderConfig {
+            plugin_id: None,
             owner: None,
             id: "openai-sub".to_string(),
             name: "OpenAI subscription".to_string(),

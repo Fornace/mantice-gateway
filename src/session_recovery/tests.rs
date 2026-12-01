@@ -159,6 +159,7 @@ fn tier_candidate(
     Candidate {
         provider: Arc::new(Provider {
             config: RwLock::new(ProviderConfig {
+                plugin_id: None,
                 owner: None,
                 id: provider.to_string(),
                 name: provider.to_string(),

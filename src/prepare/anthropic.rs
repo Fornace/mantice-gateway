@@ -100,6 +100,7 @@ mod tests {
 
     fn oauth_config() -> ProviderConfig {
         ProviderConfig {
+            plugin_id: None,
             owner: None,
             id: "anthropic-oauth".into(),
             name: "Anthropic OAuth".into(),
@@ -195,6 +196,7 @@ mod tests {
     #[test]
     fn translated_openai_body_uses_full_translation() {
         let config = ProviderConfig {
+            plugin_id: None,
             owner: None,
             auth_kind: "anthropic_key".into(),
             credential: object([("api_key", Json::string("sk-ant-api-test"))]),

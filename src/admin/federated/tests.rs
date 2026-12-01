@@ -22,6 +22,7 @@ fn subscription_provider(id: &str, kind: &str, protocol: &str, base_url: &str) -
         adapters: BTreeMap::new(),
         timeout_ms: 600_000,
         enabled: true,
+        plugin_id: None,
         owner: None,
     }
 }

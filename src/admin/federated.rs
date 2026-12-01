@@ -179,6 +179,7 @@ fn plan_federated_join(
         adapters: anchor.adapters.clone(),
         timeout_ms: anchor.timeout_ms,
         enabled: true,
+        plugin_id: None,
         owner: Some(request.contributor.clone()),
     };
     let mut taken_ids: std::collections::HashSet<String> = registry

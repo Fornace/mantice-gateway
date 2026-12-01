@@ -13,6 +13,9 @@ services:
       DATABASE_PATH: "/data/gateway.db"
       MANTICE_BATCH_FILES_DIR: "/data/batch-files"
       MANTICE_ALLOW_FRESH_INSTALL: "1"
+      MANTICE_SETUP_TOKEN: "${MANTICE_SETUP_TOKEN:-}"
+    networks:
+      - mantice-net
     logging:
       driver: json-file
       options:
@@ -23,3 +26,7 @@ services:
 
 volumes:
   mantice_data:
+
+networks:
+  mantice-net:
+    name: mantice-net

@@ -48,7 +48,12 @@ pub(super) fn request(
             Control::Continue
         }
         Event::Data(bytes) if event_stream => {
-            for frame in frames.push(&bytes) {
+            let complete = frames.push(&bytes);
+            if frames.exceeded() {
+                problem = Some(Problem::retry("retrieval_frame_too_large"));
+                return Control::Complete;
+            }
+            for frame in complete {
                 match snapshot(&frame, upstream_id, &mut resource) {
                     Ok(true) => return Control::Complete,
                     Ok(false) => {}

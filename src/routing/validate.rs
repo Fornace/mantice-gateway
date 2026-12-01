@@ -170,6 +170,11 @@ pub fn validate_routing_transition(
     current: &RoutingRegistry,
     proposed: &RoutingRegistry,
 ) -> Result<(), String> {
+    for provider in &proposed.providers {
+        if let Some(existing) = current.providers.iter().find(|p| p.id == provider.id) {
+            plugin_servers::check_account_identity(existing, provider)?;
+        }
+    }
     let existing_cycles = fallback_cycle_edges(current);
     if let Some((source, target)) = fallback_cycle_edges(proposed)
         .difference(&existing_cycles)

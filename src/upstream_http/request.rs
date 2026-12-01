@@ -16,6 +16,17 @@ pub(super) fn request_impl(
             upstream_started: Some(false),
         });
     }
+    let mut download_rules = HeaderList(ptr::null_mut());
+    if limits.public_download
+        && let Some(target) = download::target(url)?
+    {
+        download_rules.0 = unsafe { curl_slist_append(ptr::null_mut(), target.as_ptr()) };
+        if download_rules.0.is_null() {
+            return Err(Error::InvalidRequest(
+                "could not allocate download address rule".into(),
+            ));
+        }
+    }
     let url = CString::new(url).map_err(|_| Error::InvalidRequest("URL contains NUL".into()))?;
     let method =
         CString::new(method).map_err(|_| Error::InvalidRequest("method contains NUL".into()))?;
@@ -69,17 +80,9 @@ pub(super) fn request_impl(
             curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, error_buffer.as_mut_ptr());
             curl_easy_setopt(handle, CURLOPT_URL, url.as_ptr());
             curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, method.as_ptr());
-            if limits.public_download && headers.is_empty() && method.as_bytes() == b"GET" {
-                // Public artifacts (including release storage redirects) carry no plugin credentials.
-                let schemes: c_long = if url.as_bytes().starts_with(b"https:") { 2 } else { 3 };
-                if curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS, schemes) != CURLE_OK {
-                    return Err(Error::InvalidRequest("could not restrict download redirects".into()));
-                }
-                curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 1 as c_long);
-                curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 5 as c_long);
-            } else {
-                curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0 as c_long);
-                curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 0 as c_long);
+            curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0 as c_long);
+            if limits.public_download {
+                download::configure(handle, &download_rules)?;
             }
             if curl_easy_setopt(handle, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1 as c_long) != CURLE_OK {
                 return Err(Error::InvalidRequest("curl CONNECT header suppression failed".into()));
@@ -114,6 +117,13 @@ pub(super) fn request_impl(
                 let mut wire = WireEvidence::capture(response_code as u16, header_bytes, &received.bytes, body.len());
                 wire.received_body_bytes = received.received;
                 wire.body_complete = status == CURLE_OK;
+                if limits.public_download {
+                    const REDIRECT_URL: c_int = 0x10001f;
+                    let mut redirect: *mut c_char = ptr::null_mut();
+                    if curl_easy_getinfo(handle, REDIRECT_URL, &mut redirect) == CURLE_OK && !redirect.is_null() {
+                        wire.redirect_url = CStr::from_ptr(redirect).to_str().ok().map(str::to_owned);
+                    }
+                }
                 if limits.retained_body_bytes.is_some() {
                     let final_url = if effective_url_ok && !effective_url.is_null() {
                         CStr::from_ptr(effective_url).to_string_lossy()

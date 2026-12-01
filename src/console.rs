@@ -1,5 +1,6 @@
 //! Browser console surface: session cookies, the login page, and form decoding.
 
+mod auth_form;
 mod form;
 mod login_page;
 mod session;

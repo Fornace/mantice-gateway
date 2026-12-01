@@ -62,6 +62,7 @@ pub(super) fn read(
     stream: &mut TcpStream,
     prefix: Vec<u8>,
     timeouts: HttpReadTimeouts,
+    body_limit: Option<usize>,
 ) -> Result<Vec<u8>, RequestReadError> {
     let mut reader = BufReader::new(Input {
         prefix: Cursor::new(prefix),
@@ -95,6 +96,9 @@ pub(super) fn read(
                 // application headers; no supported API consumes trailers.
             }
         }
+        if body_limit.is_some_and(|limit| length > limit - body.len()) {
+            return Err(super::body_too_large());
+        }
         let mut remaining = length;
         while remaining > 0 {
             let available = reader.fill_buf().map_err(io_error)?;
@@ -102,7 +106,18 @@ pub(super) fn read(
                 return Err(malformed("short chunked request body"));
             }
             let count = remaining.min(available.len());
-            body.try_reserve(count).map_err(|_| {
+            let reserve = if let Some(limit) = body_limit {
+                let needed = body.len() + count;
+                if needed > body.capacity() {
+                    let capacity = body.capacity().saturating_mul(2).clamp(needed, limit);
+                    body.try_reserve_exact(capacity - body.len())
+                } else {
+                    Ok(())
+                }
+            } else {
+                body.try_reserve(count)
+            };
+            reserve.map_err(|_| {
                 RequestReadError::Rejected(Box::new(HttpResponse::error(
                     503,
                     "request buffer unavailable",

@@ -30,11 +30,15 @@ pub(crate) fn admin_list_providers(state: &AppState) -> HttpResponse {
                 ("auth_kind", Json::string(&config.auth_kind)),
                 (
                     "credential",
-                    if config.protocol == "plugin" {
-                        Json::Null
-                    } else {
-                        masked_provider_credential(&config.credential)
-                    },
+                    plugin::active_plugin()
+                        .redact_credential(&config)
+                        .unwrap_or_else(|| {
+                            if plugin_servers::external_account(&config) {
+                                Json::Null
+                            } else {
+                                masked_provider_credential(&config.credential)
+                            }
+                        }),
                 ),
                 (
                     "credential_editable",
@@ -68,6 +72,9 @@ pub(crate) fn admin_list_providers(state: &AppState) -> HttpResponse {
                 ),
                 ("last_discovery", Json::number(health.last_discovery)),
             ];
+            if let Some(id) = &config.plugin_id {
+                fields.push(("plugin_id", Json::string(id)));
+            }
             if let Some(owner) = &config.owner {
                 fields.push(("owner", Json::string(owner)));
             }
@@ -181,6 +188,9 @@ pub(crate) fn admin_update_provider(
         return HttpResponse::error(404, format!("provider {provider_id} not found"));
     };
     let existing = &registry.providers[index];
+    if let Err(error) = plugin_servers::check_account_identity(existing, &provider) {
+        return HttpResponse::error(409, error);
+    }
     if value.get("adapters").is_none() {
         provider.adapters = existing.adapters.clone();
     }
@@ -330,6 +340,8 @@ fn probe_config(
                 format!("provider {provider_id} not found"),
             ));
         };
+        plugin_servers::check_account_identity(existing, &config)
+            .map_err(|error| HttpResponse::error(409, error))?;
         if value.get("credential").is_none() {
             config.credential = existing.credential.clone();
         } else if !generic_credential_editable(existing) {

@@ -170,6 +170,11 @@ pub(crate) fn run() -> Result<(), String> {
         tokens: RwLock::new(db.load_tokens()?),
         admin_auth: RwLock::new(admin_creds),
         allow_fresh_install,
+        setup_token_hash: allow_fresh_install
+            .then(|| env::var("MANTICE_SETUP_TOKEN").ok())
+            .flatten()
+            .filter(|token| !token.is_empty())
+            .map(|token| sha256_hex(token.as_bytes())),
         session_ttl: env_u64("SESSION_TTL_SECONDS", 43_200).max(60),
         allow_anonymous: env_flag("ALLOW_ANONYMOUS", false),
         discovery_ttl: env_u64("MODEL_DISCOVERY_TTL_SECONDS", 300),
@@ -202,10 +207,22 @@ pub(crate) fn run() -> Result<(), String> {
     load_card_inventory(&db);
     load_provider_model_capabilities(&db)?;
     plugin::active_plugin().on_routing_reload(&state, &state.routing.read().expect("routing lock"));
-    plugin::active_plugin().on_server_start(&state)?;
+    if let Err(error) = plugin::active_plugin().on_server_start(&state) {
+        plugin::active_plugin().on_server_stop();
+        return Err(error);
+    }
     spawn_discovery_loop(state.clone());
     spawn_model_intelligence_loop(state.clone());
     oauth_refresh::spawn_oauth_refresh(state.clone());
+    let supervision_state = state.clone();
+    thread::spawn(move || {
+        while !deployment_retirement::begun() {
+            if supervision_state.background_enabled() {
+                plugin::active_plugin().on_background_tick(&supervision_state);
+            }
+            thread::sleep(Duration::from_secs(2));
+        }
+    });
     if !state.generation.serving() {
         state.inference_admission.quiesce();
     }
@@ -257,11 +274,10 @@ pub(crate) fn run() -> Result<(), String> {
         thread::sleep(Duration::from_millis(25));
     }
     let _ = drain.join();
-    batch_worker
-        .join()
-        .map_err(|_| "batch worker panicked during drain")?;
+    let batch_result = batch_worker.join();
     drop(control_pool);
     plugin::active_plugin().on_server_stop();
+    batch_result.map_err(|_| "batch worker panicked during drain")?;
     eprintln!("mantice drain complete");
     accept_error.map_or(Ok(()), Err)
 }

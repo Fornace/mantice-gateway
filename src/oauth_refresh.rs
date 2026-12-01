@@ -188,6 +188,9 @@ pub fn force_refresh_provider_oauth(state: &AppState, provider_id: &str) -> Resu
         .routing_update
         .lock()
         .map_err(|_| "routing update lock")?;
+    if !state.generation.control_writes_enabled() {
+        return Err("credential refresh paused for deploy handoff".into());
+    }
     let mut latest = state.routing.read().map_err(|_| "routing lock")?.clone();
     let owner = plugin::active_plugin()
         .credential_owner(&latest, provider_id)
@@ -202,6 +205,15 @@ pub fn force_refresh_provider_oauth(state: &AppState, provider_id: &str) -> Resu
         return Err(format!(
             "provider {provider_id} does not use oauth2_refresh"
         ));
+    }
+    if let Some(result) =
+        plugin::active_plugin().refresh_credential(provider, state.upstream_http_limits)
+    {
+        result?;
+        state.db.replace_routing(&latest)?;
+        apply_routing_snapshot(state, latest);
+        crate::clear_provider_circuits(state, provider_id);
+        return Ok(());
     }
     let token = match refresh_oauth_token(provider, state.upstream_http_limits) {
         Ok(token) => token,
@@ -303,7 +315,6 @@ pub fn spawn_oauth_refresh(state: Arc<AppState>) {
                 break;
             }
             if state.generation.background_enabled() {
-                plugin::active_plugin().on_background_tick(&state);
                 let now = unix_seconds();
                 if now.saturating_sub(last_oauth_check) >= OAUTH_REFRESH_CHECK_SECONDS {
                     last_oauth_check = now;

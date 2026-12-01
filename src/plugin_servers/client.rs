@@ -102,29 +102,60 @@ pub(super) fn download(
     limits: UpstreamHttpLimits,
     max: usize,
 ) -> Result<Vec<u8>, String> {
-    repo::http_url(url)?;
-    let reply = curl_request(
-        "GET",
-        url,
-        &[],
-        &[],
-        60_000,
-        3_000,
-        limits.with_body_limit(max).public_download(),
-    )
-    .map_err(|e| format!("plugin download failed: {e}"))?;
-    if !good(reply.status) {
+    let mut url = url.to_owned();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    for _ in 0..=5 {
+        repo::http_url(&url)?;
+        let remaining = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis() as u64;
+        if remaining == 0 {
+            return Err("plugin download timed out".into());
+        }
+        let reply = curl_request(
+            "GET",
+            &url,
+            &[],
+            &[],
+            remaining,
+            remaining.min(3_000),
+            limits.with_body_limit(max).public_download(),
+        )
+        .map_err(|e| format!("plugin download failed: {e}"))?;
+        if good(reply.status) {
+            return Ok(reply.body);
+        }
+        let next = reply.wire.and_then(|wire| wire.redirect_url);
+        if matches!(reply.status, 301 | 302 | 303 | 307 | 308)
+            && let Some(next) = next
+        {
+            if url.starts_with("https://") && !next.starts_with("https://") {
+                return Err("plugin download cannot redirect from HTTPS to HTTP".into());
+            }
+            url = next;
+            continue;
+        }
         return Err(format!("plugin download returned HTTP {}", reply.status));
     }
-    Ok(reply.body)
+    Err("too many plugin download redirects".into())
 }
 
 pub(super) fn account(config: &ProviderConfig) -> Result<Json, String> {
+    let mut credentials = config.credential.clone();
+    if let Json::Object(fields) = &mut credentials
+        && let Some(reference) = fields.remove("api_key_env")
+    {
+        let reference = object([("api_key_env", reference)]);
+        let key = credential_string(&reference, "api_key")
+            .filter(|value| !value.is_empty())
+            .ok_or("plugin provider API key environment variable is unset or empty")?;
+        fields.insert("api_key".into(), Json::string(key));
+    }
     Ok(object([
         ("providerId", Json::string(&config.id)),
         ("providerType", Json::string(&config.kind)),
         ("baseUrl", Json::string(resolved_provider_base_url(config)?)),
-        ("credentials", config.credential.clone()),
+        ("credentials", credentials),
     ]))
 }
 

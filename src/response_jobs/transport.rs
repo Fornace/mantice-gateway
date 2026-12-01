@@ -39,7 +39,12 @@ pub(super) fn request_once(
             Control::Continue
         }
         Event::Data(bytes) if event_stream && (200..300).contains(&status) => {
-            for frame in frames.push(&bytes) {
+            let complete = frames.push(&bytes);
+            if frames.exceeded() {
+                failure = Some(sse::FRAME_TOO_LARGE.into());
+                return Control::Complete;
+            }
+            for frame in complete {
                 // Retain usage at the parsed upstream boundary, before mapping
                 // or delivery suppression can drop the frame: accounting must
                 // see the provider's own counts even for suppressed events.

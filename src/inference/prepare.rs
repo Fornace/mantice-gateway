@@ -233,6 +233,26 @@ pub(super) fn begin_submission(
 
 /// Shape one candidate's upstream request, JSON or multipart.
 pub(super) fn for_candidate(input: CandidateRequest<'_>) -> Result<PreparedRequest, String> {
+    if input.shape == ClientShape::ImageEdit
+        && input.body.is_none()
+        && plugin_servers::external_account(input.config)
+    {
+        let content_type = input
+            .multipart_content_type
+            .ok_or("multipart content type is required")?
+            .as_ref()
+            .map_err(Clone::clone)?;
+        let body = plugin_servers::transport::edit_upload(input.request_body, content_type)?;
+        return prepare_json_request(
+            input.config,
+            input.candidate,
+            input.shape,
+            input.model,
+            &body,
+            input.chat_adapter,
+            input.session_key,
+        );
+    }
     let multipart_shape = matches!(
         input.shape,
         ClientShape::ImageEdit | ClientShape::AudioTranscription

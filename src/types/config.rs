@@ -9,6 +9,7 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub auth_kind: String,
     pub credential: Json,
+    pub plugin_id: Option<String>,
     pub adapters: BTreeMap<String, Json>,
     pub timeout_ms: u64,
     pub enabled: bool,

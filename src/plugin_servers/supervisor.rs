@@ -245,20 +245,52 @@ pub(super) fn start(
     row: &store::Installed,
     limits: UpstreamHttpLimits,
 ) -> Result<(client::Endpoint, Json, Option<RunningChild>), String> {
-    let (endpoint, mut child) = match row.mode.as_str() {
+    let (endpoint, child) = match row.mode.as_str() {
         "binary" => {
-            let (endpoint, child) = spawn(db, row)?;
-            (endpoint, Some(child))
+            start_native(db, row, limits).map(|(endpoint, child)| (endpoint, Some(child)))?
         }
-        "remote" | "oci" => (
-            client::Endpoint::new(&row.endpoint_url, &row.auth_token, true)?,
-            None,
-        ),
+        "remote" | "oci" => {
+            let endpoint = client::Endpoint::new(&row.endpoint_url, &row.auth_token, true)?;
+            if !endpoint.healthy(limits, 1_000) {
+                return Err("remote plugin health check failed".into());
+            }
+            (endpoint, None)
+        }
         _ => return Err("unsupported installed plugin mode".into()),
     };
+    let manifest = endpoint.manifest(limits, 3_000)?;
+    if !row.id.is_empty() && text(&manifest, "id") != row.id {
+        return Err("plugin server returned a different manifest ID".into());
+    }
+    Ok((endpoint, manifest, child))
+}
+
+fn start_native(
+    db: &Database,
+    row: &store::Installed,
+    limits: UpstreamHttpLimits,
+) -> Result<(client::Endpoint, RunningChild), String> {
+    // The port can be taken between releasing our reservation and the child
+    // binding it. Try a new reservation if the spawned child never gets ready.
+    let mut error = String::new();
+    for _ in 0..3 {
+        let (endpoint, mut child) = spawn(db, row)?;
+        match wait_native(&endpoint, &mut child, limits) {
+            Ok(()) => return Ok((endpoint, child)),
+            Err(failure) => error = failure,
+        }
+    }
+    Err(error)
+}
+
+fn wait_native(
+    endpoint: &client::Endpoint,
+    child: &mut RunningChild,
+    limits: UpstreamHttpLimits,
+) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
-        if child.as_mut().is_some_and(RunningChild::exited) {
+        if child.exited() {
             return Err("plugin child exited before readiness".into());
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -266,16 +298,8 @@ pub(super) fn start(
             return Err("plugin health check timed out".into());
         }
         if endpoint.healthy(limits, (remaining.as_millis() as u64).clamp(1, 1_000)) {
-            break;
-        }
-        if child.is_none() {
-            return Err("remote plugin health check failed".into());
+            return Ok(());
         }
         thread::sleep(Duration::from_millis(80).min(remaining));
     }
-    let manifest = endpoint.manifest(limits, 3_000)?;
-    if !row.id.is_empty() && text(&manifest, "id") != row.id {
-        return Err("plugin server returned a different manifest ID".into());
-    }
-    Ok((endpoint, manifest, child))
 }

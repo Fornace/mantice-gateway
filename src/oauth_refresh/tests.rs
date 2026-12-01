@@ -2,6 +2,7 @@ use super::*;
 
 fn provider(credential: Json) -> ProviderConfig {
     ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "openai-sub".to_string(),
         name: "OpenAI subscription".to_string(),

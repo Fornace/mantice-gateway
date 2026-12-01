@@ -142,8 +142,14 @@ fn native_responses_text_refusal_tools_and_hidden_usage_are_not_replayed() {
                 r#"{"type":"response.failed","response":{"error":{"code":"provider_error","message":"failed"}}}"#,
             ),
         );
-        assert!(!failure.is_empty());
-        assert!(stream.failure_reason().is_some());
+        if event.contains("response.incomplete") {
+            assert!(stream.terminal());
+            assert!(failure.is_empty());
+            assert!(stream.failure_reason().is_none());
+        } else {
+            assert!(!failure.is_empty());
+            assert!(stream.failure_reason().is_some());
+        }
     }
 }
 
@@ -174,6 +180,21 @@ fn hosted_chat_length_waits_for_delayed_hidden_usage() {
     assert!(!push(&mut stream, &frame("[DONE]")).is_empty());
     assert!(stream.finish().is_empty());
     assert!(stream.failure_reason().is_none());
+}
+
+#[test]
+fn stops_at_the_expected_protocol_terminal_even_in_a_shared_chunk() {
+    let mut stream = transform(false, false);
+    let early = frame(r#"{"type":"message_stop"}"#);
+    stream.push(&early);
+    assert!(!stream.terminal());
+    let partial = b"data: [DO";
+    stream.push(partial);
+    assert!(!stream.terminal());
+    let result = stream.push(b"NE]\n\ndata: {\"after_terminal\":true}\n\n");
+    assert!(stream.terminal());
+    assert_eq!(result.boundary, b"data: [DONE]\n\n");
+    assert!(stream.push(&early).boundary.is_empty());
 }
 
 #[test]

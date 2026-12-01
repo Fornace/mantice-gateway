@@ -4,6 +4,7 @@ use std::fmt;
 use std::ptr;
 
 mod connection;
+mod download;
 mod evidence;
 mod limits;
 pub(crate) use limits::is_sse_content_type;
@@ -28,9 +29,7 @@ const CURLOPT_HTTPHEADER: c_int = 10023;
 const CURLOPT_HEADERDATA: c_int = 10029;
 const CURLOPT_CUSTOMREQUEST: c_int = 10036;
 const CURLOPT_FOLLOWLOCATION: c_int = 52;
-const CURLOPT_REDIR_PROTOCOLS: c_int = 182;
 const CURLOPT_POSTFIELDSIZE: c_int = 60;
-const CURLOPT_MAXREDIRS: c_int = 68;
 const CURLOPT_NOSIGNAL: c_int = 99;
 const CURLOPT_ACCEPT_ENCODING: c_int = 10102;
 const CURLOPT_TIMEOUT_MS: c_int = 155;

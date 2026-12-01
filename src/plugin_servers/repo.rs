@@ -6,6 +6,7 @@ const SHAPES: &[&str] = &[
     "openai_responses",
     "anthropic_messages",
     "openai_images",
+    "openai_images_edit",
 ];
 
 pub(super) fn text<'a>(value: &'a Json, key: &str) -> &'a str {

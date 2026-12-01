@@ -25,12 +25,35 @@ pub(crate) fn anthropic_error_terminal_stream(message: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Input is normalized, complete LF-delimited output from the stream adapter.
-pub(super) fn has_done_event(bytes: &[u8]) -> bool {
+/// Only a complete event from the expected upstream protocol can stop a read.
+pub(super) fn protocol_end(api: &str, bytes: &[u8]) -> bool {
     String::from_utf8_lossy(bytes)
         .split_inclusive("\n\n")
         .filter(|block| block.ends_with("\n\n"))
-        .any(|block| crate::sse::payload(block).as_deref() == Some("[DONE]"))
+        .any(|block| protocol_end_frame(api, block))
+}
+
+pub(super) fn protocol_end_frame(api: &str, block: &str) -> bool {
+    let Some(payload) = crate::sse::payload(block) else {
+        return false;
+    };
+    match api {
+        "openai-chat" => payload.trim() == "[DONE]",
+        "openai-responses" | "anthropic" | "bedrock" => {
+            let Ok(event) = Json::parse(payload.as_bytes()) else {
+                return false;
+            };
+            match (api, event.get("type").and_then(Json::as_str)) {
+                (
+                    "openai-responses",
+                    Some("response.completed" | "response.incomplete" | "response.failed"),
+                ) => event.get("response").and_then(Json::as_object).is_some(),
+                ("anthropic" | "bedrock", Some("message_stop")) => true,
+                _ => false,
+            }
+        }
+        _ => false,
+    }
 }
 
 pub(super) struct Terminal {

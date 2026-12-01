@@ -1,6 +1,6 @@
 use std::sync::atomic::Ordering;
 
-use crate::{AppState, HttpResponse, Json, object, reload_routing};
+use crate::{AppState, HttpResponse, Json, object, plugin, reload_routing};
 
 pub(crate) fn handle(state: &AppState, method: &str, path: &str) -> Option<HttpResponse> {
     let response = match (method, path) {
@@ -47,6 +47,12 @@ pub(crate) fn resume(state: &AppState) -> HttpResponse {
     if crate::deployment_retirement::begun() {
         return HttpResponse::error(409, "retiring generation cannot resume");
     }
+    if let Err(error) = plugin::active_plugin().on_deploy_activate(state) {
+        return HttpResponse::error(
+            503,
+            format!("cannot resume stale plugin inventory: {error}"),
+        );
+    }
     let _routing_idle = state.routing_update.lock().expect("routing update lock");
     if let Err(error) = reload_routing(state) {
         return HttpResponse::error(503, format!("cannot resume stale routing: {error}"));
@@ -66,6 +72,7 @@ pub(crate) fn resume(state: &AppState) -> HttpResponse {
 
 fn freeze(state: &AppState) -> HttpResponse {
     state.generation.freeze();
+    plugin::active_plugin().on_deploy_freeze();
     // Fence the final claim that observed background=true before freeze.
     // Polling status must not reacquire this writer lock every second.
     if let Err(error) = state
@@ -86,6 +93,12 @@ fn activate(state: &AppState) -> HttpResponse {
     // A warm candidate loaded its snapshot before the previous generation's
     // final writes. Read that committed state before enabling any background
     // work, particularly refresh-token rotation.
+    if let Err(error) = plugin::active_plugin().on_deploy_activate(state) {
+        return HttpResponse::error(
+            503,
+            format!("cannot activate stale plugin inventory: {error}"),
+        );
+    }
     let _routing_idle = state.routing_update.lock().expect("routing update lock");
     if let Err(error) = reload_routing(state) {
         return HttpResponse::error(503, format!("cannot activate stale routing: {error}"));

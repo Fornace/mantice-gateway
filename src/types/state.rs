@@ -18,6 +18,7 @@ pub struct AppState {
     pub(crate) tokens: RwLock<HashMap<String, TokenQuota>>,
     pub(crate) admin_auth: RwLock<AdminCredentials>,
     pub(crate) allow_fresh_install: bool,
+    pub(crate) setup_token_hash: Option<String>,
     pub(crate) session_ttl: u64,
     pub(crate) allow_anonymous: bool,
     pub(crate) discovery_ttl: u64,

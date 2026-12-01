@@ -21,7 +21,7 @@ cargo clippy --all-targets --locked -- -D warnings
 
 log 'tests'
 cargo test --locked
-node --test ui/console/adapters.test.mjs ui/routing/render-arena.test.mjs \
+node --test examples/plugin-template/scripts/build-repo.test.mjs ui/console/adapters.test.mjs ui/routing/render-arena.test.mjs \
   ui/shared/data-table.test.mjs ui/statistics/activity-table.test.mjs ui/usage/table.test.mjs
 
 log 'DONE: all checks passed'

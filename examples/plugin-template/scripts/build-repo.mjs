@@ -17,6 +17,7 @@ for (let i = 2; i < process.argv.length; i += 2) {
 const out = resolve(opts.get('--out') || 'dist');
 const repoUrl = new URL(opts.get('--repo-url') || 'http://127.0.0.1:8787/mantice-repo.json');
 const release = new URL(opts.get('--release-url') || '.', repoUrl);
+if (!release.pathname.endsWith('/')) release.pathname += '/';
 const gateway = new URL('/providers', opts.get('--gateway') || 'http://127.0.0.1:8080');
 const remote = opts.get('--remote-url') || (artifacts.length || opts.has('--image') ? '' : repoUrl.origin);
 const runtime = {};

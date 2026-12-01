@@ -165,13 +165,28 @@ pub(super) fn save_plugin(db: &Database, row: &Installed) -> Result<(), String> 
     q.done()
 }
 
-pub(super) fn delete(db: &Database, repository: bool, value: &str) -> Result<(), String> {
+pub(super) fn delete_repo(db: &Database, id: &str) -> Result<(), String> {
     let conn = db.connect()?;
-    let mut q = conn.prepare(if repository {
-        "DELETE FROM plugin_repositories WHERE id=?"
-    } else {
-        "DELETE FROM installed_plugins WHERE id=?"
-    })?;
-    q.bind_text(1, value)?;
+    let mut q = conn.prepare("DELETE FROM plugin_repositories WHERE id=?")?;
+    q.bind_text(1, id)?;
     q.done()
+}
+
+pub(super) fn uninstall(
+    db: &Database,
+    id: &str,
+    quarantined: &[&ProviderConfig],
+) -> Result<(), String> {
+    let conn = db.connect()?;
+    conn.exec("BEGIN IMMEDIATE")?;
+    let mut delete = conn.prepare("DELETE FROM installed_plugins WHERE id=?")?;
+    delete.bind_text(1, id)?;
+    delete.done()?;
+    for provider in quarantined {
+        let mut update = conn.prepare("UPDATE routing_provider_accounts SET json=? WHERE id=?")?;
+        update.bind_text(1, &provider_to_json(provider).encode())?;
+        update.bind_text(2, &provider.id)?;
+        update.done()?;
+    }
+    conn.exec("COMMIT")
 }

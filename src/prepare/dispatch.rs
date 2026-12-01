@@ -63,7 +63,7 @@ pub(crate) fn prepare_request(
             session_key,
         }) {
         return result;
-    } else if config.protocol == "plugin" {
+    } else if plugin_servers::external_account(config) {
         return Err("no plugin server owns this provider".into());
     } else if image_shape
         && config.protocol == "openai"

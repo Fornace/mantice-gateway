@@ -7,6 +7,7 @@ export function createExternalAuth({ request, notify, onStatus }, typeFor) {
   let dialog;
   let timer;
   let generation = 0;
+  let revision = 0;
 
   function destroy() {
     generation++;
@@ -46,7 +47,7 @@ export function createExternalAuth({ request, notify, onStatus }, typeFor) {
     function update(result) {
       if (!current()) return true;
       if (result.status === 'connected') {
-        onStatus({ ready: true, revision: result.revision || crypto.randomUUID() }, provider.id);
+        onStatus({ ready: true, revision: result.revision || `local-${++revision}` }, provider.id);
         destroy(); notify('Signed in.'); return true;
       }
       if (['denied', 'expired', 'error'].includes(result.status)) {
@@ -124,7 +125,7 @@ export function createExternalAuth({ request, notify, onStatus }, typeFor) {
     connect,
     sync(drawer, state) {
       if (!typeFor(state)) { activeProvider = null; return; }
-      activeProvider = { id: state.id, kind: state.kind, base_url: state.base_url };
+      activeProvider = { id: state.id, kind: state.kind, plugin_id: state.plugin_id, base_url: state.base_url };
       const mount = drawer.querySelector('[data-provider-oauth]');
       if (!mount) return;
       const button = node('button', state.authReady ? 'Sign in again' : 'Sign in');

@@ -6,6 +6,7 @@ use std::sync::{Mutex, RwLock};
 
 fn anthropic_config(auth_kind: &str, credential: Json) -> ProviderConfig {
     ProviderConfig {
+        plugin_id: None,
         owner: None,
         id: "anthropic-test".into(),
         name: "Anthropic Test".into(),

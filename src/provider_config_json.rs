@@ -27,6 +27,13 @@ pub fn provider_from_json(value: &Json) -> Result<ProviderConfig, String> {
             .unwrap_or("bearer")
             .to_string(),
         credential: value.get("credential").cloned().unwrap_or(Json::Null),
+        plugin_id: match value.get("plugin_id") {
+            None | Some(Json::Null) => None,
+            Some(Json::String(id)) if crate::plugin_servers::valid_plugin_id(id) => {
+                Some(id.clone())
+            }
+            _ => return Err("invalid plugin_id".into()),
+        },
         adapters: value
             .get("adapters")
             .and_then(Json::as_object)
@@ -63,6 +70,11 @@ pub fn provider_to_json(provider: &ProviderConfig) -> Json {
             "adapters".to_string(),
             Json::Object(provider.adapters.clone()),
         );
+    }
+    if let Some(plugin_id) = &provider.plugin_id
+        && let Json::Object(fields) = &mut value
+    {
+        fields.insert("plugin_id".into(), Json::string(plugin_id));
     }
     // Omitted while unset so untouched registry payloads stay byte-compatible.
     if let Some(owner) = &provider.owner

@@ -1,3 +1,4 @@
+use super::auth_form::render_auth_page;
 use crate::*;
 
 pub(crate) fn handle_login_page(
@@ -11,13 +12,13 @@ pub(crate) fn handle_login_page(
     if session_username(state, request).is_some() {
         return redirect_to(&next);
     }
-    let html = render_auth_page(false, &next, "admin", error);
+    let html = render_auth_page(false, &next, "admin", error, "");
     html_response(status, html)
 }
 
 pub(crate) fn handle_setup_page(
     state: &AppState,
-    _request: &HttpRequest,
+    request: &HttpRequest,
     error: Option<&str>,
     status: u16,
 ) -> HttpResponse {
@@ -27,7 +28,15 @@ pub(crate) fn handle_setup_page(
         .expect("admin auth lock")
         .username
         .clone();
-    let html = render_auth_page(true, "/routes", &default_user, error);
+    let query = request_query(request);
+    let next = setup_next(query.get("next").map(String::as_str));
+    let html = render_setup(
+        state,
+        &next,
+        &default_user,
+        error,
+        query.get("token").map(String::as_str),
+    );
     html_response(status, html)
 }
 
@@ -46,6 +55,7 @@ pub(crate) fn handle_page_login(state: &AppState, request: &HttpRequest) -> Http
                 &next,
                 username,
                 Some("Invalid username or password."),
+                "",
             ),
         );
     }
@@ -59,9 +69,24 @@ pub(crate) fn handle_page_login(state: &AppState, request: &HttpRequest) -> Http
 }
 
 pub(crate) fn handle_page_setup(state: &AppState, request: &HttpRequest) -> HttpResponse {
-    let Some(form) = parse_form(&request.body) else {
+    let form = parse_form(&request.body);
+    let field = |key: &str| {
+        form.as_ref()
+            .and_then(|form| form.get(key))
+            .map(String::as_str)
+    };
+    let next = setup_next(field("next"));
+    let token = field("token");
+    if !valid_setup_token(state.setup_token_hash.as_deref(), token) {
+        return html_response(
+            403,
+            render_setup(state, &next, "admin", Some("Invalid setup token."), None),
+        );
+    }
+    let Some(form) = form else {
         return handle_setup_page(state, request, Some("Enter a username and password."), 400);
     };
+    let token = form.get("token").map(String::as_str);
     let username = form
         .get("username")
         .map(String::as_str)
@@ -72,29 +97,37 @@ pub(crate) fn handle_page_setup(state: &AppState, request: &HttpRequest) -> Http
     if username.is_empty() || username.len() > 64 {
         return html_response(
             400,
-            render_auth_page(
-                true,
-                "/routes",
+            render_setup(
+                state,
+                &next,
                 username,
                 Some("Choose a username (1-64 characters)."),
+                token,
             ),
         );
     }
     if password.len() < 10 {
         return html_response(
             400,
-            render_auth_page(
-                true,
-                "/routes",
+            render_setup(
+                state,
+                &next,
                 username,
                 Some("Password must be at least 10 characters."),
+                token,
             ),
         );
     }
     if password != confirm {
         return html_response(
             400,
-            render_auth_page(true, "/routes", username, Some("Passwords do not match.")),
+            render_setup(
+                state,
+                &next,
+                username,
+                Some("Passwords do not match."),
+                token,
+            ),
         );
     }
     let password_hash = sha256_hex(password.as_bytes());
@@ -105,7 +138,7 @@ pub(crate) fn handle_page_setup(state: &AppState, request: &HttpRequest) -> Http
     let token_hash = sha256_hex(admin_token.as_bytes());
     let mut auth = state.admin_auth.write().expect("admin auth lock");
     if !auth.setup_required {
-        return login_redirect("/routes");
+        return login_redirect(&next);
     }
     if let Err(error) = state
         .db
@@ -125,7 +158,7 @@ pub(crate) fn handle_page_setup(state: &AppState, request: &HttpRequest) -> Http
     auth.setup_required = false;
     let persisted_user = auth.username.clone();
     drop(auth);
-    issue_session_redirect(state, request, &persisted_user, "/routes")
+    issue_session_redirect(state, request, &persisted_user, &next)
 }
 
 fn issue_session_redirect(
@@ -156,6 +189,9 @@ fn issue_session_redirect(
 
 fn html_response(status: u16, html: String) -> HttpResponse {
     let mut response = HttpResponse::text(status, "text/html; charset=utf-8", html.into_bytes());
+    response
+        .headers
+        .push(("Referrer-Policy".into(), "no-referrer".into()));
     response.headers.push((
         "Content-Security-Policy".to_string(),
         "default-src 'self'; script-src 'none'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'".to_string(),
@@ -174,120 +210,25 @@ fn redirect_to(location: &str) -> HttpResponse {
     response
 }
 
-fn render_auth_page(setup: bool, next: &str, username: &str, error: Option<&str>) -> String {
-    let action = if setup { "/setup" } else { "/login" };
-    let title = if setup { "Set up Mantice" } else { "Sign in" };
-    let subtitle = if setup {
-        "Create your admin password to unlock this gateway."
-    } else {
-        "Mantice model gateway"
+fn valid_setup_token(expected: Option<&str>, provided: Option<&str>) -> bool {
+    expected.is_none_or(|hash| {
+        provided.is_some_and(|token| constant_time_eq(hash, &sha256_hex(token.as_bytes())))
+    })
+}
+
+fn render_setup(
+    state: &AppState,
+    next: &str,
+    username: &str,
+    error: Option<&str>,
+    token: Option<&str>,
+) -> String {
+    let token_input = match (state.setup_token_hash.is_some(), token.filter(|token| !token.is_empty())) {
+        (true, Some(token)) => format!("<input type=\"hidden\" name=\"token\" value=\"{}\" />", html_escape(token)),
+        (true, None) => "<label><span>Setup token</span><input name=\"token\" type=\"password\" autocomplete=\"off\" required /></label>".into(),
+        _ => String::new(),
     };
-    let button = if setup { "Create admin" } else { "Sign in" };
-    let pw_auto = if setup {
-        "new-password"
-    } else {
-        "current-password"
-    };
-    let next_escaped = html_escape(next);
-    let user_escaped = html_escape(if username.is_empty() {
-        "admin"
-    } else {
-        username
-    });
-    let error_html = error
-        .map(|msg| {
-            format!(
-                "<div class=\"error\" role=\"alert\">{}</div>",
-                html_escape(msg)
-            )
-        })
-        .unwrap_or_default();
-    let confirm_html = if setup {
-        "<label><span>Confirm password</span><input name=\"confirm\" type=\"password\" autocomplete=\"new-password\" minlength=\"10\" required /></label>"
-    } else {
-        ""
-    };
-    let next_input = if setup {
-        String::new()
-    } else {
-        format!("<input type=\"hidden\" name=\"next\" value=\"{next_escaped}\" />")
-    };
-    format!(
-        r#"<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="color-scheme" content="dark" />
-<title>Mantice · {title}</title>
-<style>
-:root {{
-  --bg: #0b0d10;
-  --surface: #13161b;
-  --field: #0f1216;
-  --line: #232830;
-  --text: #f3f4f6;
-  --muted: #8b93a1;
-  --accent: #f59e0b;
-  --accent-ink: #111316;
-  --danger-bg: #2a1417;
-  --danger-line: #5b2229;
-  --danger-text: #fca5a5;
-}}
-* {{ box-sizing: border-box; }}
-body {{
-  margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-  background: var(--bg); color: var(--text);
-}}
-main {{
-  width: min(390px, 100%); background: var(--surface); border: 1px solid var(--line);
-  border-radius: 12px; padding: 28px;
-}}
-.brand {{ display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }}
-.mark {{
-  width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: var(--accent-ink);
-  display: grid; place-items: center; font-weight: 800; font-size: 14px;
-}}
-.wordmark {{ font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }}
-h1 {{ margin: 0 0 6px; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }}
-p {{ margin: 0 0 20px; font-size: 13px; color: var(--muted); line-height: 1.45; }}
-form {{ display: grid; gap: 14px; }}
-label {{ display: grid; gap: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }}
-input {{
-  width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--field); color: var(--text); font: inherit; font-size: 14px;
-}}
-input:focus {{ outline: none; border-color: var(--accent); }}
-button {{
-  margin-top: 6px; padding: 10px 14px; border-radius: 8px; border: 0; cursor: pointer;
-  background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 13.5px; font-weight: 650;
-}}
-button:hover {{ filter: brightness(1.06); }}
-.error {{
-  margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px;
-  background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger-text);
-}}
-</style>
-</head>
-<body>
-<main>
-  <div class="brand"><div class="mark">M</div><span class="wordmark">Mantice</span></div>
-  <h1>{title}</h1>
-  <p>{subtitle}</p>
-  {error_html}
-  <form method="post" action="{action}">
-    {next_input}
-    <label><span>Username</span><input name="username" value="{user_escaped}" autocomplete="username" required /></label>
-    <label><span>Password</span><input name="password" type="password" autocomplete="{pw_auto}" {minlen} required /></label>
-    {confirm_html}
-    <button type="submit">{button}</button>
-  </form>
-</main>
-</body>
-</html>"#,
-        minlen = if setup { "minlength=\"10\"" } else { "" }
-    )
+    render_auth_page(true, next, username, error, &token_input)
 }
 
 pub(crate) fn is_browser_navigation(request: &HttpRequest) -> bool {
@@ -320,21 +261,26 @@ pub fn html_escape(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn safe_next_path(candidate: Option<&str>) -> String {
-    match candidate {
-        Some(path)
-            if path.starts_with('/')
-                && !path.starts_with("//")
-                && !path.contains('\r')
-                && !path.contains('\n') =>
-        {
-            path.to_string()
-        }
-        _ => "/".to_string(),
-    }
+pub(super) fn setup_next(candidate: Option<&str>) -> String {
+    validated_next(candidate).unwrap_or("/routes").to_owned()
 }
 
-fn url_encode_query(value: &str) -> String {
+fn safe_next_path(candidate: Option<&str>) -> String {
+    validated_next(candidate).unwrap_or("/").to_owned()
+}
+
+fn validated_next(candidate: Option<&str>) -> Option<&str> {
+    candidate.filter(|path| {
+        path.starts_with('/')
+            && !path.starts_with("//")
+            && !path.contains(['\\', '#'])
+            && !path
+                .bytes()
+                .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
+    })
+}
+
+pub(super) fn url_encode_query(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~' | b'/') {
@@ -344,4 +290,44 @@ fn url_encode_query(value: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn setup_token_is_optional_but_must_match_when_configured() {
+        let token = "temporary setup secret";
+        let hash = sha256_hex(token.as_bytes());
+        assert!(valid_setup_token(None, None));
+        assert!(!valid_setup_token(Some(&hash), None));
+        assert!(!valid_setup_token(Some(&hash), Some("wrong")));
+        assert!(valid_setup_token(Some(&hash), Some(token)));
+    }
+
+    #[test]
+    fn setup_continuation_preserves_encoded_repo_query_and_rejects_external_paths() {
+        let next = "/providers?addRepo=https%3A%2F%2Fexample.org%2Frepo.json";
+        let response = setup_redirect(Some(next));
+        let location = response
+            .headers
+            .iter()
+            .find(|(k, _)| k == "Location")
+            .unwrap();
+        let form = parse_form(location.1.split_once('?').unwrap().1.as_bytes()).unwrap();
+        assert_eq!(setup_next(form.get("next").map(String::as_str)), next);
+        assert!(
+            render_auth_page(true, next, "admin", None, "")
+                .contains(&format!("name=\"next\" value=\"{next}\""))
+        );
+        for path in [
+            "//example.org",
+            "/\\example.org",
+            "/\t/example.org",
+            "https://example.org",
+        ] {
+            assert_eq!(setup_next(Some(path)), "/routes");
+        }
+    }
 }

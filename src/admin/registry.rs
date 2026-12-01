@@ -20,6 +20,9 @@ pub(crate) fn admin_reset_routing(state: &AppState, body: &[u8]) -> HttpResponse
         Err(error) => return HttpResponse::error(400, error),
     };
     let _update = state.routing_update.lock().expect("routing update lock");
+    if !state.generation.control_writes_enabled() {
+        return HttpResponse::error(503, "control-plane writes frozen for deploy handoff");
+    }
     let current = state.routing.read().expect("routing lock");
     let current_revision = routing_revision(&current);
     if let Some(expected) = if_revision

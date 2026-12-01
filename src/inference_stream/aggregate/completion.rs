@@ -4,7 +4,12 @@ use crate::inference_stream::terminal;
 pub(crate) fn failure_response(request: &[u8], body: &[u8]) -> Option<CurlResponse> {
     // Comments and empty events carry no payload; malformed data is a protocol
     // failure even when a later DONE would otherwise conceal the lost event.
-    for frame in crate::sse::Frames::new().push(body) {
+    let mut frames = sse::Frames::new();
+    let complete = frames.push(body);
+    if frames.exceeded() {
+        return Some(failure_body(sse::FRAME_TOO_LARGE));
+    }
+    for frame in complete {
         if let Some(payload) = crate::sse::payload(&String::from_utf8_lossy(&frame))
             && !payload.trim().is_empty()
             && payload.trim() != "[DONE]"

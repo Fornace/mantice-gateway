@@ -115,7 +115,7 @@ pub(super) fn admin(
     }
 }
 
-pub(super) fn auth(
+pub(super) fn quotas(
     runtime: &ExternalPluginRuntime,
     state: &AppState,
     request: &HttpRequest,
@@ -136,7 +136,7 @@ pub(super) fn auth(
         upstream.push('?');
         upstream.push_str(query);
     }
-    let (status, mut value) = match endpoint.json(
+    let (status, value) = match endpoint.json(
         &request.method,
         &upstream,
         &request.body,
@@ -146,41 +146,12 @@ pub(super) fn auth(
         Ok(reply) => reply,
         Err(error) => return HttpResponse::error(502, error),
     };
-    if let Json::Object(fields) = &mut value
-        && let Some(credentials) = fields.remove("credentials")
-        && client::good(status)
-        && text(&value, "status") == "connected"
-    {
-        if path == "auth/start" || credentials.as_object().is_none() {
-            return HttpResponse::error(502, "invalid plugin auth completion");
-        }
-        let _guard = state.routing_update.lock().expect("routing update lock");
-        if !state.generation.control_writes_enabled() {
-            return HttpResponse::error(503, "control-plane writes frozen for deploy handoff");
-        }
-        let mut registry = state.routing.read().expect("routing lock").clone();
-        let provider_id = text(&value, "providerId");
-        let provider = registry
-            .providers
-            .iter_mut()
-            .find(|provider| provider.id == provider_id);
-        let Some(provider) = provider.filter(|provider| {
-            runtime.owns(provider).is_some_and(|owner| {
-                owner.id == id
-                    && owner
-                        .endpoint
-                        .is_some_and(|current| Arc::ptr_eq(&current, &endpoint))
-            })
-        }) else {
-            return HttpResponse::error(
-                409,
-                "auth result does not match an active plugin provider",
-            );
-        };
-        provider.credential = credentials;
-        if let Err(response) = persist_registry(state, &registry) {
-            return response;
-        }
+    json_reply(status, value)
+}
+
+pub(super) fn json_reply(status: u16, mut value: Json) -> HttpResponse {
+    if let Json::Object(fields) = &mut value {
+        fields.remove("credentials");
     }
     if !(200..300).contains(&status) && !(400..600).contains(&status) {
         return HttpResponse::error(502, "invalid plugin admin response status");

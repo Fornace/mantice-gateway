@@ -134,6 +134,20 @@ impl Transform {
         }
     }
 
+    pub(super) fn terminal(&self) -> bool {
+        match self {
+            Self::Relay { adapter, .. } | Self::ResponsesChat { adapter, .. } => adapter.terminal(),
+            Self::Plugin(_) => false,
+        }
+    }
+
+    pub(super) fn exceeded(&self) -> bool {
+        match self {
+            Self::Relay { adapter, .. } | Self::ResponsesChat { adapter, .. } => adapter.exceeded(),
+            Self::Plugin(_) => false,
+        }
+    }
+
     pub(super) fn policy_filtered(&self) -> bool {
         match self {
             Self::Plugin(stream) => stream.policy_filtered(),

@@ -217,6 +217,7 @@ mod tests {
 
     fn provider() -> ProviderConfig {
         ProviderConfig {
+            plugin_id: None,
             owner: None,
             id: "bedrock".into(),
             name: "Bedrock".into(),
