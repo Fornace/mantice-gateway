@@ -48,12 +48,24 @@ export function configuredEffort(deployment) {
   return typeof value === 'string' ? value : ROUTE_DEFAULT;
 }
 
-/* What the select should offer for this destination, driven by its model card. */
-export function thinkingOptions(cardEntry, routeEffort) {
+const GENERIC_EFFORTS = ['low', 'medium', 'high', 'xhigh'];
+
+/* What the select should offer for this destination, driven by its model card.
+   When a chat/hybrid model has no card metadata yet (mode === 'unknown'), still
+   expose canonical effort controls so node thinking settings are never locked out. */
+export function thinkingOptions(cardEntry, routeEffort, extra = {}) {
+  const { allowGeneric = false, currentEffort = '' } = extra;
   const reasoning = cardReasoning(cardEntry);
   const mode = String(reasoning.mode || 'unknown');
-  if (mode === 'unknown' || mode === 'none') return { supported: false, options: [] };
-  const efforts = Array.isArray(reasoning.efforts) ? reasoning.efforts : [];
+  if (mode === 'none' && !currentEffort) return { supported: false, options: [] };
+  if (mode === 'unknown' && !allowGeneric && !currentEffort) {
+    return { supported: false, options: [] };
+  }
+  const efforts = mode === 'unknown'
+    ? GENERIC_EFFORTS
+    : (Array.isArray(reasoning.efforts) && reasoning.efforts.length
+      ? reasoning.efforts
+      : GENERIC_EFFORTS);
   const options = [{
     value: ROUTE_DEFAULT,
     label: routeEffort ? `Route · ${routeEffort}` : 'Route default',
@@ -63,7 +75,12 @@ export function thinkingOptions(cardEntry, routeEffort) {
     options.push({ value: offValue, label: 'Off' });
   }
   for (const effort of efforts) {
-    if (effort !== 'none' && effort !== OFF) options.push({ value: effort, label: effort });
+    if (effort !== 'none' && effort !== OFF && !options.some(o => o.value === effort)) {
+      options.push({ value: effort, label: effort });
+    }
+  }
+  if (currentEffort && !options.some(o => o.value === currentEffort)) {
+    options.push({ value: currentEffort, label: currentEffort });
   }
   return { supported: true, options, mode };
 }

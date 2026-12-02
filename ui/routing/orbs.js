@@ -7,19 +7,19 @@ const MAX_ROUTE_SIGNALS = 80;
 
 const SIGNALS = {
   active: {
-    color: 'rgb(87 221 255)',
-    glow: 'rgb(87 221 255 / 28%)',
-    duration: 520,
+    color: 'rgb(56 189 248)',
+    glow: 'rgb(56 189 248 / 26%)',
+    duration: 560,
   },
   success: {
-    color: 'rgb(88 242 180)',
-    glow: 'rgb(88 242 180 / 24%)',
-    duration: 760,
+    color: 'rgb(34 197 94)',
+    glow: 'rgb(34 197 94 / 24%)',
+    duration: 780,
   },
   failure: {
-    color: 'rgb(255 99 125)',
-    glow: 'rgb(255 99 125 / 30%)',
-    duration: 900,
+    color: 'rgb(239 68 68)',
+    glow: 'rgb(239 68 68 / 30%)',
+    duration: 920,
   },
 };
 
@@ -34,9 +34,10 @@ function groupNode(group) {
 }
 
 function routeSelectorNode(group) {
+  if (!group) return null;
   const route = state.routes.find(item => item.name === group)
     || state.routes.find(item => item.target === group);
-  if (!route || route.name === state.selected) return null;
+  if (!route) return null;
   return [...document.querySelectorAll('[data-select-route]')]
     .find(node => node.dataset.selectRoute === route.name) || null;
 }
@@ -76,7 +77,7 @@ function signalFrames(signal) {
     { boxShadow: 'inset 0 0 0 1px transparent' },
     {
       borderColor: signal.color,
-      boxShadow: `inset 0 0 0 2px ${signal.color}, 0 0 24px ${signal.glow}`,
+      boxShadow: `inset 0 0 0 2px ${signal.color}, 0 0 0 3px ${signal.glow}`,
       offset: 0.22,
     },
     { boxShadow: 'inset 0 0 0 1px transparent' },
@@ -97,7 +98,7 @@ function signalNode(node, tone) {
   const record = { animation, timer: 0 };
   record.timer = setTimeout(() => {
     if (routeSignals.get(node) === record) clearRouteSignal(node);
-  }, signal.duration + 120);
+  }, signal.duration + 140);
   routeSignals.set(node, record);
   while (routeSignals.size > MAX_ROUTE_SIGNALS) {
     const oldest = routeSignals.keys().next().value;
@@ -113,11 +114,13 @@ function toneFor(event) {
 }
 
 function signalSelectedRoute(event) {
+  const tone = toneFor(event);
   if (event.kind === 'request_started' || event.kind === 'request_finished') {
-    signalNode(byId('routeArena'), toneFor(event));
+    signalNode(byId('routeArena'), tone);
+    signalNode(byId('arenaInlet'), tone);
   }
   if (event.deploymentId && (event.kind === 'attempt_started' || event.kind === 'attempt_finished')) {
-    signalNode(deploymentNode(event.deploymentId), toneFor(event));
+    signalNode(deploymentNode(event.deploymentId), tone);
     return;
   }
   if (event.group && (event.outcome === 'failover' || event.outcome === 'warning')) {
@@ -127,14 +130,15 @@ function signalSelectedRoute(event) {
 
 function signalRouteSelector(event) {
   if (event.kind !== 'request_started' && event.kind !== 'request_finished') return;
-  signalNode(routeSelectorNode(event.model || event.group), toneFor(event));
+  const key = event.model || event.group;
+  if (!key) return;
+  signalNode(routeSelectorNode(key), toneFor(event));
 }
 
 export function animateEvent(event) {
   const route = selectedRoute();
-  if (!route) return;
   signalRouteSelector(event);
-  if (eventTargetsSelectedRoute(event, route)) signalSelectedRoute(event);
+  if (route && eventTargetsSelectedRoute(event, route)) signalSelectedRoute(event);
 }
 
 function relevantReplayEvents() {

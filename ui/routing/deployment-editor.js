@@ -2,6 +2,7 @@ import { byId, clear, element, toast } from './dom.js';
 import { state, markDirty } from './store.js';
 import { providerToggle } from '../shared/provider-toggle.js';
 import { updateDeployment } from './mutations.js';
+import { configuredEffort, isCursorGrok, setGrokTierByEffort, setThinkingEffort, thinkingOptions } from './reasoning.js';
 
 let editingId = '';
 let editingSnapshot = '';
@@ -14,6 +15,58 @@ function renderProviderState() {
 
 function option(value, label) {
   return element('option', { value, text: label });
+}
+
+function populateThinkingSelect(deployment) {
+  const select = byId('editDeploymentThinking');
+  if (!select) return;
+  clear(select);
+  const cardEntry = state.modelCards.get(deployment.id);
+  const group = state.draft?.model_groups?.find(g => g.name === deployment.model_group);
+  const mode = String(group?.mode || 'chat');
+  const allowGeneric = mode === 'chat' || mode === 'hybrid';
+  const current = configuredEffort(deployment);
+  const { supported, options } = thinkingOptions(cardEntry, null, {
+    allowGeneric: allowGeneric || isCursorGrok(deployment),
+    currentEffort: current,
+  });
+  if (!supported) {
+    select.append(option('', 'Not supported by model'));
+    select.value = '';
+    select.disabled = true;
+    return;
+  }
+  select.disabled = false;
+  for (const opt of options) {
+    select.append(option(opt.value, opt.label));
+  }
+  select.value = current;
+}
+
+function syncThinkingToParamsJson() {
+  const select = byId('editDeploymentThinking');
+  const textarea = byId('editDeploymentParams');
+  if (!select || !textarea || select.disabled) return;
+  const deployment = state.draft?.deployments?.find(item => item.id === editingId);
+  if (deployment && isCursorGrok({ ...deployment, provider_id: byId('editDeploymentProvider').value, upstream_model: byId('editDeploymentModel').value })) {
+    const temp = {
+      provider_id: byId('editDeploymentProvider').value,
+      upstream_model: byId('editDeploymentModel').value,
+    };
+    if (setGrokTierByEffort(temp, select.value)) {
+      byId('editDeploymentModel').value = temp.upstream_model;
+    }
+    return;
+  }
+  try {
+    const parsed = JSON.parse(textarea.value || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+    const temp = { params: { ...parsed } };
+    setThinkingEffort(temp, select.value);
+    textarea.value = JSON.stringify(temp.params, null, 2);
+  } catch {
+    // Keep user's in-progress JSON intact if invalid while typing.
+  }
 }
 
 export function openDeploymentEditor(id, providerId = null) {
@@ -46,6 +99,7 @@ export function openDeploymentEditor(id, providerId = null) {
   byId('editDeploymentInputCost').value = String(deployment.input_cost_per_token ?? 0);
   byId('editDeploymentOutputCost').value = String(deployment.output_cost_per_token ?? 0);
   byId('editDeploymentParams').value = JSON.stringify(deployment.params || {}, null, 2);
+  populateThinkingSelect(deployment);
   byId('deploymentEditDialog').showModal();
   if (selectedProvider !== deployment.provider_id) byId('editDeploymentModel').focus();
 }
@@ -55,7 +109,6 @@ function save(event) {
   const submitBtn = byId('deploymentEditForm')?.querySelector('button[type="submit"]');
   if (submitBtn?.disabled) return;
   if (submitBtn) submitBtn.disabled = true;
-  console.log('[routing] Saving destination edit for:', editingId);
   try {
     if (state.recovering) throw new Error('Wait for routing reconciliation to finish.');
     const current = state.draft?.deployments?.find(item => item.id === editingId);
@@ -80,7 +133,6 @@ function save(event) {
     editingId = '';
     editingSnapshot = '';
   } catch (error) {
-    console.error('[routing] Destination save error:', error);
     toast(`Destination not saved: ${error.message}`);
   } finally {
     if (submitBtn) submitBtn.disabled = false;
@@ -100,6 +152,7 @@ function click(event) {
 export function bindDeploymentEditor(signal) {
   document.addEventListener('click', click, { signal });
   byId('deploymentEditForm').addEventListener('submit', save, { signal });
+  byId('editDeploymentThinking')?.addEventListener('change', syncThinkingToParamsJson, { signal });
   byId('editDeploymentProvider').addEventListener('change', () => {
     renderProviderState();
     byId('editDeploymentModel').value = '';

@@ -5,11 +5,11 @@ import { hydrateIcons } from './icons.js';
 
 const ROUTES = [
   {
-    test: p => p === '/' || p === '/routes' || p === '/groups',
-    view: () => 'groups',
+    test: p => p === '/' || p === '/routes' || p === '/routing' || p === '/groups',
+    view: () => 'routing',
     title: () => 'Routes',
-    module: '/ui/groups/app.js',
-    fragment: '/ui/groups/page.html',
+    module: '/ui/routing/app.js',
+    fragment: '/ui/routing/page.html',
   },
   {
     test: p => p === '/providers' || p === '/playground' || p === '/statistics',
@@ -17,13 +17,6 @@ const ROUTES = [
     title: p => (p === '/providers' ? 'Providers' : 'Activity'),
     module: '/ui/console/app.js',
     fragment: '/ui/console/page.html',
-  },
-  {
-    test: p => p === '/routing',
-    view: () => 'routing',
-    title: () => 'Topology',
-    module: '/ui/routing/app.js',
-    fragment: '/ui/routing/page.html',
   },
   {
     test: p => p === '/access' || p === '/users',

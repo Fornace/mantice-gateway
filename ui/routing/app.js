@@ -12,7 +12,9 @@ import { bindEditor } from './editor.js';
 import { bindPointerDrag } from './drag.js';
 import { setPaused, startLiveEvents, stopLiveEvents } from './live.js';
 import { bindOrbs, clearOrbs, replayEvents } from './orbs.js';
-import { bindRouteCreate } from './route-create.js';
+import { bindRouteCreate, createAliasRoute, createRoute, removeAlias, retargetAlias } from './route-create.js';
+import { hidePingResult, runQuickPing } from './ping.js';
+import { openFavillaConnectModal } from '../shared/favilla-connect.js';
 import { showDeploymentDialog } from './destinations.js';
 import { bindDeploymentEditor } from './deployment-editor.js';
 import { bindProviderSwitch } from './provider-switch.js';
@@ -189,9 +191,12 @@ function renderClearQuarantinesButton() {
   btn.disabled = !hasQuarantines;
 }
 
-function bindControls() {
-  byId('routeSearch').addEventListener('input', renderRouteList);
-  byId('refreshButton').addEventListener('click', loadConfiguration);
+
+
+function bindControls(signal) {
+  byId('routeSearch').addEventListener('input', renderRouteList, { signal });
+  byId('refreshButton').addEventListener('click', loadConfiguration, { signal });
+  byId('pingRouteButton')?.addEventListener('click', () => void runQuickPing(), { signal });
   byId('clearQuarantinesButton').addEventListener('click', async () => {
     if (!await confirmAction('Clear all active route circuit quarantines?', { title: 'Clear quarantines', confirmLabel: 'Clear', danger: false })) return;
     try {
@@ -201,18 +206,18 @@ function bindControls() {
     } catch (error) {
       toast(`Failed to clear quarantines: ${error.message}`);
     }
-  });
-  byId('pauseButton').addEventListener('click', () => setPaused(!state.paused));
+  }, { signal });
+  byId('pauseButton').addEventListener('click', () => setPaused(!state.paused), { signal });
   byId('speedSelect').addEventListener('change', event => {
     const speed = Number(event.target.value);
     if (Number.isFinite(speed) && speed > 0) state.speed = speed;
-  });
+  }, { signal });
   byId('replayButton').addEventListener('click', async () => {
     clearOrbs();
     await replayEvents();
     if (!state.paused) setPaused(false);
     toast('Replay complete.');
-  });
+  }, { signal });
   byId('routeFilterBar')?.addEventListener('click', event => {
     const chip = event.target.closest('[data-route-filter]');
     if (!chip) return;
@@ -220,7 +225,7 @@ function bindControls() {
     chip.classList.add('active');
     state.routeFilter = chip.dataset.routeFilter;
     renderRouteList();
-  });
+  }, { signal });
   byId('routeList')?.addEventListener('click', event => {
     const header = event.target.closest('[data-toggle-collapse]');
     if (header) {
@@ -232,21 +237,45 @@ function bindControls() {
         state.collapsedRouteGroups.add(name);
       }
       renderRouteList();
+      return;
     }
-  });
+    if (event.target.closest('[data-select-route]')) hidePingResult();
+  }, { signal });
+  byId('routeAliasBar')?.addEventListener('click', event => {
+    const add = event.target.closest('[data-add-alias-for]');
+    if (add) return void createAliasRoute(add.dataset.addAliasFor);
+    const retarget = event.target.closest('[data-retarget-alias]');
+    if (retarget) return void retargetAlias(retarget.dataset.retargetAlias);
+    const remove = event.target.closest('[data-remove-alias]');
+    if (remove) return void removeAlias(remove.dataset.removeAlias);
+    const jump = event.target.closest('[data-select-route]');
+    if (jump) {
+      hidePingResult();
+      setSelectedRoute(jump.dataset.selectRoute);
+    }
+  }, { signal });
+  byId('setupStrip')?.addEventListener('click', event => {
+    if (event.target.closest('[data-setup-add-route]')) return void createRoute();
+    if (event.target.closest('[data-setup-add-dest]')) {
+      const target = selectedRoute()?.target || state.draft?.model_groups?.[0]?.name;
+      if (target) showDeploymentDialog({ group: target });
+      return;
+    }
+    if (event.target.closest('[data-setup-favilla]')) return void openFavillaConnectModal();
+  }, { signal });
   byId('toggleCompactView')?.addEventListener('click', () => {
     const arena = byId('routeArena');
     if (!arena) return;
     arena.classList.toggle('compact-mode');
     const btn = byId('toggleCompactView');
     if (btn) btn.classList.toggle('active', arena.classList.contains('compact-mode'));
-  });
-  byId('eventScopeFilter')?.addEventListener('change', renderEvents);
-  byId('eventOutcomeFilter')?.addEventListener('change', renderEvents);
+  }, { signal });
+  byId('eventScopeFilter')?.addEventListener('change', renderEvents, { signal });
+  byId('eventOutcomeFilter')?.addEventListener('change', renderEvents, { signal });
   byId('clearEventsButton')?.addEventListener('click', () => {
     state.events = [];
     renderEvents();
-  });
+  }, { signal });
 }
 
 function bindStateEvents(signal) {
@@ -287,7 +316,7 @@ export async function mount() {
   controller = new AbortController();
   const mount = byId('routingPluginPanels');
   panels = (globalThis.MANTICE_PLUGINS || []).map(plugin => plugin.mountRoutingPanels?.(mount)).filter(Boolean);
-  bindControls();
+  bindControls(controller.signal);
   bindEditor(controller.signal);
   bindProviderControls(controller.signal);
   bindRouteCreate(controller.signal);

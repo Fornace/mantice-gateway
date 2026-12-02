@@ -78,14 +78,19 @@ function factChip(label, value, tone = '') {
   ]);
 }
 
-function deploymentFacts(facts) {
-  return element('div', { className: 'cand-facts', 'aria-label': 'Model details' }, [
+function deploymentFacts(facts, deployment) {
+  const customKeys = Object.keys(deployment?.params || {}).filter(k => k !== 'reasoning_effort');
+  const chips = [
     factChip('Price', `${facts.inputPrice}/${facts.outputPrice} per 1M`),
     factChip('Context', compactTokens(facts.context)),
     factChip('Output', compactTokens(facts.maxOutput)),
     factChip('Reasoning', reasoningLabel(facts).replace('reasoning ', '')),
     factChip('Requests', facts.requests ? facts.requests.toLocaleString() : 'No 24h data'),
-  ]);
+  ];
+  if (customKeys.length) {
+    chips.push(factChip('Params', customKeys.join(', ')));
+  }
+  return element('div', { className: 'cand-facts', 'aria-label': 'Model details' }, chips);
 }
 
 /* Provider changes open an atomic provider/model confirmation dialog. */
@@ -123,7 +128,13 @@ function modelCell(deployment, blocked) {
 
 function thinkingCell(deployment, blocked) {
   const cardEntry = state.modelCards.get(deployment.id);
-  const { supported, options } = thinkingOptions(cardEntry);
+  const group = state.draft?.model_groups?.find(g => g.name === deployment.model_group);
+  const mode = String(group?.mode || 'chat');
+  const current = configuredEffort(deployment);
+  const { supported, options } = thinkingOptions(cardEntry, null, {
+    allowGeneric: mode === 'chat' || mode === 'hybrid',
+    currentEffort: current,
+  });
   if (!supported) {
     return element('span', {
       className: 'cell think none',
@@ -140,7 +151,7 @@ function thinkingCell(deployment, blocked) {
   for (const option of options) {
     select.append(element('option', { value: option.value, text: option.label }));
   }
-  select.value = configuredEffort(deployment);
+  select.value = current;
   return element('span', { className: 'cell think' }, select);
 }
 
@@ -286,6 +297,7 @@ export function candidateCard(deployment, context) {
   const providerName = provider?.name || deployment.provider_id;
   const head = element('div', { className: 'cand-head' }, [
     element('div', { className: 'cand-identity' }, [
+      element('span', { className: `cand-blip ${health.tone}`, 'aria-hidden': 'true' }),
       element('span', { className: 'cell who', title: providerName }, [
         providerSelect(deployment, blocked),
       ]),
@@ -343,7 +355,7 @@ export function candidateCard(deployment, context) {
     })),
     content,
   );
-  if (selected) content.append(deploymentFacts(facts));
+  if (selected) content.append(deploymentFacts(facts, deployment));
   const move = moveLine(deployment, stages, blocked);
   if (move) content.append(move);
   card.append(body);

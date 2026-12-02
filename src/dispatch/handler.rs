@@ -94,7 +94,7 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
         if !is_admin(state, &request) && is_browser_navigation(&request) {
             return login_redirect(&request.path);
         }
-        let page = if path == "/routing" {
+        let page = if matches!(path, "/" | "/routes" | "/groups" | "/routing") {
             plugin::UiPage::Routing
         } else {
             plugin::UiPage::Console

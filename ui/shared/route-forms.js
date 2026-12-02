@@ -129,7 +129,7 @@ export function openGroupForm({ getDraft, group = null, save }) {
    only: the gateway rejects aliases aimed at disabled groups. `save(message)`
    rejects when the publish was refused. Resolves with the alias name once
    saved, or null when cancelled. */
-export function openAliasForm({ getDraft, alias = null, save }) {
+export function openAliasForm({ getDraft, alias = null, defaultTarget = '', save }) {
   const draft = getDraft();
   const editing = Boolean(alias);
   const name = element('input', {
@@ -144,7 +144,7 @@ export function openAliasForm({ getDraft, alias = null, save }) {
   for (const group of enabledGroups) {
     target.append(element('option', { value: group.name, text: group.name }));
   }
-  const current = editing ? draft.aliases?.[alias] : '';
+  const current = editing ? draft.aliases?.[alias] : defaultTarget;
   target.value = enabledGroups.some(group => group.name === current) ? current : enabledGroups[0]?.name || '';
   const body = [field('Name', name), field('Target route', target)];
   if (!enabledGroups.length) {
