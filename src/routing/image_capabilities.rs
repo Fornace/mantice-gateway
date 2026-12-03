@@ -48,6 +48,8 @@ pub(crate) fn image_catalog_fields(
                 ideogram_contract()
             } else if config.kind == "fal" && model == SEEDREAM_EDIT_MODEL {
                 seedream_contract()
+            } else if config.kind == "fal" && model == FLUX3_EDIT_MODEL {
+                flux3_contract()
             } else if config.kind == "fal" && model == "meta/muse-image/edit" {
                 muse_contract()
             } else if deployment.provider_id == HIGGSFIELD_PROVIDER {
@@ -233,6 +235,21 @@ fn seedream_contract() -> Json {
         fields
             .get("supported_parameters")
             .expect("Seedream contract")
+            .clone(),
+    );
+    Json::Object(fields)
+}
+
+fn flux3_contract() -> Json {
+    let mut fields = BTreeMap::new();
+    for (key, value) in flux3_catalog_fields() {
+        fields.insert(key.to_string(), value);
+    }
+    fields.insert(
+        "parameters".into(),
+        fields
+            .get("supported_parameters")
+            .expect("FLUX 3 contract")
             .clone(),
     );
     Json::Object(fields)

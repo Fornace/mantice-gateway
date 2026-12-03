@@ -249,7 +249,8 @@ pub(crate) fn capability_fields(
     };
     let ideogram = all_use(IDEOGRAM_EDIT_MODEL);
     let seedream = all_use(SEEDREAM_EDIT_MODEL);
-    let class = if ideogram || seedream {
+    let flux3 = all_use(FLUX3_EDIT_MODEL);
+    let class = if ideogram || seedream || flux3 {
         Some("image-edit".to_string())
     } else {
         group_class(group)
@@ -259,6 +260,9 @@ pub(crate) fn capability_fields(
     }
     if seedream {
         fields.extend(seedream_catalog_fields());
+    }
+    if flux3 {
+        fields.extend(flux3_catalog_fields());
     }
     if let Some(class) = &class {
         fields.push(("class", Json::string(class)));

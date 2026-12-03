@@ -27,6 +27,7 @@ pub(crate) fn prepare_fal_sync(
         ClientShape::ImageEdit if model == IDEOGRAM_EDIT_MODEL => ideogram_image_edit(body)?,
         ClientShape::ImageEdit if model == "meta/muse-image/edit" => fal_image_edit(body)?,
         ClientShape::ImageEdit if model == SEEDREAM_EDIT_MODEL => seedream_image_edit(body)?,
+        ClientShape::ImageEdit if model == FLUX3_EDIT_MODEL => flux3_image_edit(body)?,
         ClientShape::ImageEdit => {
             return Err(format!("fal image model {model} has no option mapping"));
         }
@@ -42,6 +43,7 @@ pub(crate) fn prepare_fal_sync(
     let delivery = match model {
         IDEOGRAM_EDIT_MODEL => "fal-ideogram",
         SEEDREAM_EDIT_MODEL => "fal-seedream",
+        FLUX3_EDIT_MODEL => "fal-flux3",
         _ => "fal-media",
     };
     Ok(PreparedRequest {

@@ -76,6 +76,8 @@ pub fn prepare_media_multipart(
                     "prompt"
                         | "user"
                         | "size"
+                        | "resolution"
+                        | "version"
                         | "quality"
                         | "aspect"
                         | "aspect_ratio"

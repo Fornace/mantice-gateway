@@ -44,7 +44,11 @@ pub(super) fn transport_terminal(
 /// Post-submission failures on paid fal edit routes are terminal: the model
 /// may already have run, so the request is never resubmitted automatically.
 pub(super) fn is_fal_edit_terminal(config_kind: &str, model: &str) -> bool {
-    config_kind == "fal" && matches!(model, IDEOGRAM_EDIT_MODEL | SEEDREAM_EDIT_MODEL)
+    config_kind == "fal"
+        && matches!(
+            model,
+            IDEOGRAM_EDIT_MODEL | SEEDREAM_EDIT_MODEL | FLUX3_EDIT_MODEL
+        )
 }
 
 pub(super) fn fal_edit_terminal(
@@ -80,6 +84,8 @@ pub(super) fn fal_edit_terminal(
     );
     let message = if s.model == SEEDREAM_EDIT_MODEL {
         "Seedream submission failed; do not resubmit"
+    } else if s.model == FLUX3_EDIT_MODEL {
+        "FLUX 3 submission failed; do not resubmit"
     } else {
         "Ideogram submission failed; do not resubmit"
     };

@@ -97,7 +97,12 @@ pub(crate) fn normalize_response(
     }
     if matches!(
         prepared.provider_shape.as_str(),
-        "fal-ideogram-url" | "fal-ideogram-b64" | "fal-seedream-url" | "fal-seedream-b64"
+        "fal-ideogram-url"
+            | "fal-ideogram-b64"
+            | "fal-seedream-url"
+            | "fal-seedream-b64"
+            | "fal-flux3-url"
+            | "fal-flux3-b64"
     ) {
         return fal_image_edit_delivery(response, prepared.provider_shape.ends_with("-b64"), model);
     }

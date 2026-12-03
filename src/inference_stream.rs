@@ -208,7 +208,12 @@ pub(super) fn request_or_buffered(
     .with_probe(&mut || sink.as_mut().is_none_or(|sink| sink(0, "", &[])));
     let response = if matches!(
         prepared.provider_shape.as_str(),
-        "fal-ideogram-url" | "fal-ideogram-b64" | "fal-seedream-url" | "fal-seedream-b64"
+        "fal-ideogram-url"
+            | "fal-ideogram-b64"
+            | "fal-seedream-url"
+            | "fal-seedream-b64"
+            | "fal-flux3-url"
+            | "fal-flux3-b64"
     ) {
         response.or_else(|error| match error {
             upstream_http::Error::Transport {

@@ -80,6 +80,7 @@ pub(crate) fn candidate_image_charge(
     let model = &candidate.deployment.config.upstream_model;
     seedream_route_charge(model, &kind, || Json::parse(&prepared.body).ok())
         .or_else(|| ideogram_route_charge(model, &kind, || Json::parse(&prepared.body).ok()))
+        .or_else(|| flux3_route_charge(model, &kind))
 }
 
 pub(crate) fn ideogram_image_edit(body: &Json) -> Result<Json, String> {
