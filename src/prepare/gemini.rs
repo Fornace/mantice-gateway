@@ -240,8 +240,11 @@ fn sanitize_gemini_openai_request(body: &mut Json) -> Result<(), String> {
         return Err("Gemini chat request must be an object".to_string());
     };
     translate_gemini_openai_thinking(fields)?;
-    // OpenAI-only persistence flag; Google rejects it as an unknown field.
-    fields.remove("store");
+    // Google caches matching prefixes implicitly. OpenAI cache hints are not
+    // Gemini cache resource names. Preserve messages, tools and extra_body.google.
+    for key in ["store", "prompt_cache_key", "prompt_cache_retention"] {
+        fields.remove(key);
+    }
     // The compat endpoint fronts the same Schema proto as generateContent, so a
     // tool declaration crossing either Gemini transport gets the same treatment.
     if let Some(Json::Array(tools)) = fields.get_mut("tools") {

@@ -2,6 +2,10 @@
 
 All notable changes to Mantice are documented in this file.
 
+## Unreleased
+
+- Gemini chat accepts OpenAI prompt cache hints without forwarding unsupported fields to Google. Gemini 4 uses [implicit prefix caching](https://ai.google.dev/gemini-api/docs/caching); messages and tool declarations are unchanged by this fix.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added
