@@ -4,6 +4,8 @@ All notable changes to Mantice are documented in this file.
 
 ## Unreleased
 
+- README leads with what Mantice does differently: one dependency-free binary and SQLite file, session cache continuity, modality-aware routing, learned output limits, agent-readable errors, invoice-accurate cost tracking and batched quota admission.
+
 - Ordinary API quota admissions reuse one SQLite writer per gateway process. It commits up to 48 already-queued requests together, without waiting to fill a batch. Quota decisions return after commit; background response and batch submissions retain their own atomic accounting. `/metrics` exposes writer requests, batches and storage errors.
 
 - Gemini chat accepts OpenAI prompt cache hints without forwarding unsupported fields to Google. Gemini 4 uses [implicit prefix caching](https://ai.google.dev/gemini-api/docs/caching); messages and tool declarations are unchanged by this fix.
