@@ -10,6 +10,7 @@ pub(crate) struct AdminCredentials {
 
 pub struct AppState {
     pub db: Database,
+    pub(crate) quota_writer: token_admission::writer::Writer,
     pub live_events: live_events::LiveEventHub,
     pub providers: RwLock<Vec<Arc<Provider>>>,
     pub(crate) deployments: RwLock<Vec<Arc<Deployment>>>,

@@ -169,7 +169,7 @@ pub(crate) fn admin_stats_range(state: &AppState, request: &HttpRequest) -> Http
 pub(crate) fn metrics_response(state: &AppState) -> HttpResponse {
     let requests = state.stats.requests.load(Ordering::Relaxed);
     let (active, quiescing) = state.inference_admission.snapshot();
-    let body = format!(
+    let mut body = format!(
         "# TYPE llm_gateway_requests_total counter\nllm_gateway_requests_total {}\n# TYPE llm_gateway_successes_total counter\nllm_gateway_successes_total {}\n# TYPE llm_gateway_failures_total counter\nllm_gateway_failures_total {}\n# TYPE llm_gateway_failovers_total counter\nllm_gateway_failovers_total {}\n# TYPE llm_gateway_input_tokens_total counter\nllm_gateway_input_tokens_total {}\n# TYPE llm_gateway_cached_input_tokens_total counter\nllm_gateway_cached_input_tokens_total {}\n# TYPE llm_gateway_output_tokens_total counter\nllm_gateway_output_tokens_total {}\n# TYPE llm_gateway_inference_active gauge\nllm_gateway_inference_active {}\n# TYPE llm_gateway_inference_quiescing gauge\nllm_gateway_inference_quiescing {}\n# TYPE llm_gateway_average_latency_seconds gauge\nllm_gateway_average_latency_seconds {:.6}\n",
         requests,
         state.stats.successes.load(Ordering::Relaxed),
@@ -188,5 +188,6 @@ pub(crate) fn metrics_response(state: &AppState) -> HttpResponse {
                 / 1_000_000.0
         }
     );
+    body.push_str(&state.quota_writer.metrics());
     HttpResponse::text(200, "text/plain; version=0.0.4", body.into_bytes())
 }

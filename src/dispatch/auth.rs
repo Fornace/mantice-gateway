@@ -91,7 +91,7 @@ pub(crate) fn authenticate_api_principal(
     let admission = if deferred {
         state.db.inspect_token(&matched_hash, unix_seconds())
     } else {
-        state.db.admit_token(&matched_hash, unix_seconds())
+        state.quota_writer.admit(&matched_hash, unix_seconds())
     };
     match admission {
         Ok(quota) => {

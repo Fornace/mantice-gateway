@@ -155,6 +155,7 @@ pub(crate) fn run() -> Result<(), String> {
     let inference_admission = Arc::new(InferenceAdmission::new());
     let state = Arc::new(AppState {
         db: db.clone(),
+        quota_writer: token_admission::writer::Writer::new(db.clone())?,
         live_events,
         providers: RwLock::new(providers),
         deployments: RwLock::new(deployments),

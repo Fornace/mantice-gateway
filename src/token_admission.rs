@@ -1,5 +1,7 @@
 use crate::{Database, DbConnection, SQLITE_ROW, TokenQuota, parse_allowed_models};
 
+pub(crate) mod writer;
+
 pub(crate) enum AdmissionError {
     Missing,
     Disabled,
@@ -17,26 +19,6 @@ impl Database {
     pub(crate) fn inspect_token(&self, hash: &str, now: u64) -> Result<TokenQuota, AdmissionError> {
         let connection = self.connect().map_err(AdmissionError::Database)?;
         evaluate(&connection, hash, now, false, None)
-    }
-
-    pub(crate) fn admit_token(&self, hash: &str, now: u64) -> Result<TokenQuota, AdmissionError> {
-        let connection = self.connect().map_err(AdmissionError::Database)?;
-        connection
-            .exec("BEGIN IMMEDIATE")
-            .map_err(AdmissionError::Database)?;
-        let result = evaluate(&connection, hash, now, true, None);
-        match result {
-            Ok(quota) => {
-                connection
-                    .exec("COMMIT")
-                    .map_err(AdmissionError::Database)?;
-                Ok(quota)
-            }
-            Err(error) => {
-                let _ = connection.exec("ROLLBACK");
-                Err(error)
-            }
-        }
     }
 }
 
