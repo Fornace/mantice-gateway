@@ -62,22 +62,33 @@ export function reconcileChildren(root, output) {
   const pool = new Map();
   const claimed = new Set();
   const removals = [];
-  const scroll = [root, ...root.querySelectorAll('*')]
-    .filter(node => node.scrollTop || node.scrollLeft)
-    .map(node => [node, node.scrollTop, node.scrollLeft]);
+  const scroll = [];
+  if (root.scrollTop || root.scrollLeft) scroll.push([root, root.scrollTop, root.scrollLeft]);
   for (const node of root.querySelectorAll('*')) {
+    if (node.childElementCount > 0 && !(node instanceof SVGElement) && (node.scrollTop || node.scrollLeft)) {
+      scroll.push([node, node.scrollTop, node.scrollLeft]);
+    }
     const identity = key(node);
     if (identity && entity(node)) pool.set(identity, node);
   }
 
   function children(target, source) {
     const existing = [...target.childNodes];
+    const existingByKey = new Map();
+    for (const item of existing) {
+      const k = key(item);
+      if (k && !existingByKey.has(k)) existingByKey.set(k, item);
+    }
     const keep = new Set();
     let cursor = target.firstChild;
     for (const desired of [...source.childNodes]) {
       const identity = key(desired);
       let node = identity && entity(desired) ? pool.get(identity) : null;
       if (node && (!compatible(node, desired) || claimed.has(node))) node = null;
+      if (!node && identity) {
+        const direct = existingByKey.get(identity);
+        if (direct && !claimed.has(direct) && compatible(direct, desired)) node = direct;
+      }
       if (!node) {
         node = existing.find(item => !claimed.has(item) && compatible(item, desired));
       }

@@ -1,5 +1,85 @@
 use crate::*;
 
+const ROUTING_PRELOAD_TAGS: &str = "\
+<link rel=\"modulepreload\" href=\"/ui/routing/app.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/store.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/dom.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/render-core.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/render-arena.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/render-events.js\">\n\
+  <link rel=\"modulepreload\" href=\"/ui/routing/live.js\">";
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn etag_for(bytes: &[u8]) -> String {
+    format!("\"{:x}-{:016x}\"", bytes.len(), fnv1a64(bytes))
+}
+
+fn if_none_match(request: &HttpRequest, etag: &str) -> bool {
+    let Some(header) = request.headers.get("if-none-match") else {
+        return false;
+    };
+    let target = etag.strip_prefix("W/").unwrap_or(etag);
+    header.split(',').any(|token| {
+        let trimmed = token.trim();
+        trimmed == "*" || trimmed.strip_prefix("W/").unwrap_or(trimmed) == target
+    })
+}
+
+fn has_no_store(response: &HttpResponse) -> bool {
+    response.headers.iter().any(|(name, value)| {
+        name.eq_ignore_ascii_case("cache-control")
+            && value.to_ascii_lowercase().contains("no-store")
+    })
+}
+
+fn with_conditional_etag(
+    request: &HttpRequest,
+    mut response: HttpResponse,
+    default_cache_control: &str,
+) -> HttpResponse {
+    if response.status != 200 || has_no_store(&response) {
+        return response;
+    }
+    let etag = etag_for(&response.body);
+    if !response
+        .headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("cache-control"))
+    {
+        response.headers.push((
+            "Cache-Control".to_string(),
+            default_cache_control.to_string(),
+        ));
+    }
+    response.headers.push(("ETag".to_string(), etag.clone()));
+    if if_none_match(request, &etag) {
+        let headers = response
+            .headers
+            .into_iter()
+            .filter(|(name, _)| {
+                name.eq_ignore_ascii_case("etag")
+                    || name.eq_ignore_ascii_case("cache-control")
+                    || name.eq_ignore_ascii_case("vary")
+            })
+            .collect();
+        return HttpResponse {
+            status: 304,
+            content_type: String::new(),
+            headers,
+            body: Vec::new(),
+        };
+    }
+    response
+}
+
 pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> HttpResponse {
     let path_owned = request
         .path
@@ -81,11 +161,8 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
                 .flatten()
         })
     {
-        let mut response = HttpResponse::text(200, asset.content_type, asset.body.to_vec());
-        response
-            .headers
-            .push(("Cache-Control".to_string(), "no-cache".to_string()));
-        return response;
+        let response = HttpResponse::text(200, asset.content_type, asset.body.to_vec());
+        return with_conditional_etag(&request, response, "no-cache");
     }
     if request.method == "GET" && is_spa_path(path) {
         if setup_required(state) && is_browser_navigation(&request) {
@@ -99,7 +176,13 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
         } else {
             plugin::UiPage::Console
         };
-        let tags = plugin::active_plugin().extra_head_tags(page);
+        let mut tags = plugin::active_plugin().extra_head_tags(page);
+        if matches!(page, plugin::UiPage::Routing) {
+            if !tags.is_empty() {
+                tags.push('\n');
+            }
+            tags.push_str(ROUTING_PRELOAD_TAGS);
+        }
         let mut body = ui_assets::APP_SHELL
             .replace("<!-- plugin-head -->", &tags)
             .into_bytes();
@@ -145,7 +228,24 @@ pub(crate) fn handle_request(state: &Arc<AppState>, request: HttpRequest) -> Htt
         if !is_admin(state, &request) {
             return HttpResponse::error(401, "authentication required");
         }
-        return handle_admin(state, request, path);
+        let is_get = request.method == "GET";
+        let if_none_match_header = is_get
+            .then(|| request.headers.get("if-none-match").cloned())
+            .flatten();
+        let response = handle_admin(state, request, path);
+        if is_get && response.content_type.starts_with("application/json") {
+            let probe = HttpRequest {
+                method: "GET".to_string(),
+                path: String::new(),
+                headers: if_none_match_header
+                    .into_iter()
+                    .map(|value| ("if-none-match".to_string(), value))
+                    .collect(),
+                body: Vec::new(),
+            };
+            return with_conditional_etag(&probe, response, "private, no-cache");
+        }
+        return response;
     }
     if request.method == "GET" && path.starts_with("/v1/videos/generations/") {
         let principal = match authenticate_api_principal(state, &request) {

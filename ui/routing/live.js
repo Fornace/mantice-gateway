@@ -88,6 +88,7 @@ function updateMetrics(event) {
   const previous = state.requests.get(event.requestId);
   if (event.outcome === 'active' && !previous) {
     state.requests.set(event.requestId, 'active');
+    state.activeRequests.set(event.requestId, { model: event.model, group: event.group });
     state.metrics.active += 1;
   }
   if (event.outcome === 'failover') state.metrics.failovers += 1;
@@ -95,11 +96,13 @@ function updateMetrics(event) {
     state.metrics.success += 1;
     if (previous === 'active') state.metrics.active = Math.max(0, state.metrics.active - 1);
     state.requests.set(event.requestId, 'success');
+    state.activeRequests.delete(event.requestId);
   }
   if (event.outcome === 'error' && previous !== 'success' && previous !== 'error') {
     state.metrics.errors += 1;
     if (previous === 'active') state.metrics.active = Math.max(0, state.metrics.active - 1);
     state.requests.set(event.requestId, 'error');
+    state.activeRequests.delete(event.requestId);
   }
   if (state.requests.size > REQUEST_LIMIT) {
     for (const [requestId, status] of state.requests) {
@@ -112,7 +115,10 @@ function updateMetrics(event) {
     if (!oldest) break;
     const [requestId, status] = oldest;
     state.requests.delete(requestId);
-    if (status === 'active') state.metrics.active = Math.max(0, state.metrics.active - 1);
+    if (status === 'active') {
+      state.activeRequests.delete(requestId);
+      state.metrics.active = Math.max(0, state.metrics.active - 1);
+    }
   }
   state.metrics.lag = Math.max(0, Date.now() - event.at);
 }
@@ -139,13 +145,14 @@ export function setPaused(paused) {
 }
 
 function acceptEvent(event, animate = true) {
-  if (state.events.some(item => item.sequence === event.sequence)
-    || state.queuedEvents.some(item => item.event.sequence === event.sequence)) return;
+  if (state.eventSequences.has(event.sequence)) return;
+  state.eventSequences.add(event.sequence);
   state.nextSequence = Math.max(state.nextSequence, Number(event.sequence) + 1 || 0);
   if (state.paused) {
     state.queuedEvents.push({ event, animate });
     if (state.queuedEvents.length > 500) {
-      state.queuedEvents.shift();
+      const dropped = state.queuedEvents.shift();
+      if (dropped) state.eventSequences.delete(dropped.event.sequence);
       notice('Paused event buffer reached its limit; the oldest event was dropped.');
     }
     return;

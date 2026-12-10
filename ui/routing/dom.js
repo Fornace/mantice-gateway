@@ -82,11 +82,13 @@ export function notice(message = '', tone = 'warn') {
   node.textContent = message;
 }
 
+const CLOCK_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
+});
+
 export function formatClock(value) {
   const date = value instanceof Date ? value : new Date(Number(value) || Date.now());
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
-  }).format(date);
+  return CLOCK_FORMATTER.format(date);
 }
 
 // A ticking countdown: two units, largest first, so the field keeps its width

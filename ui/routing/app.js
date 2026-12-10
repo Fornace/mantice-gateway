@@ -5,7 +5,8 @@ import {
   state, applySnapshot, applyEnrichment, chooseInitialRoute, emit, selectedRoute, setSelectedRoute,
 } from './store.js';
 import { renderAll, renderLive, renderRouteList } from './render-core.js';
-import { renderEvents } from './render-events.js';
+import { renderArena } from './render-arena.js';
+import { renderEvents, renderInspector } from './render-events.js';
 import { updateCountdowns } from './render-arena.js';
 import { bindProviderControls } from './provider-controls.js';
 import { bindEditor } from './editor.js';
@@ -39,8 +40,10 @@ function destroyPanels() {
 
 function resetLiveState() {
   state.events = [];
+  state.eventSequences = new Set();
   state.queuedEvents = [];
   state.requests = new Map();
+  state.activeRequests = new Map();
   state.metrics = { active: 0, success: 0, errors: 0, failovers: 0, lag: null };
   state.nextSequence = 0;
   state.paused = false;
@@ -108,12 +111,20 @@ async function loadConfiguration() {
 }
 
 async function loadEnrichment(signal) {
+  const plugins = (globalThis.MANTICE_PLUGINS || [])
+    .filter(plugin => typeof plugin.loadRoutingDetails === 'function');
+  for (const plugin of plugins) {
+    Promise.resolve(plugin.loadRoutingDetails({ api, signal })).then(() => {
+      if (signal.aborted || state.dirty || state.saving || state.recovering) return;
+      renderArena();
+      renderInspector();
+    }).catch(() => {});
+  }
   try {
     const [discovery, modelCards, rangeStats] = await Promise.all([
       api('/admin/discovery', { signal }).catch(() => null),
       api('/admin/model-cards', { signal }).catch(() => null),
       api('/admin/stats/range?range=24h', { signal }).catch(() => null),
-      ...(globalThis.MANTICE_PLUGINS || []).map(plugin => plugin.loadRoutingDetails?.({ api, signal })),
     ]);
     if (signal.aborted || state.dirty || state.saving || state.recovering) return;
     applyEnrichment({ discovery, modelCards, rangeStats });
@@ -274,6 +285,7 @@ function bindControls(signal) {
   byId('eventOutcomeFilter')?.addEventListener('change', renderEvents, { signal });
   byId('clearEventsButton')?.addEventListener('click', () => {
     state.events = [];
+    state.eventSequences.clear();
     renderEvents();
   }, { signal });
 }

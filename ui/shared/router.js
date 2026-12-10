@@ -70,9 +70,9 @@ async function readFragment(url) {
   return fragmentCache.get(url);
 }
 
-async function swapFragment(url) {
+function applyFragment(html) {
   const template = document.createElement('template');
-  template.innerHTML = await readFragment(url);
+  template.innerHTML = html;
   const root = template.content;
   const actions = root.querySelector('template#pageActions');
   const actionsHost = byId('pageActionsSlot');
@@ -89,8 +89,11 @@ async function swapFragment(url) {
 }
 
 async function mountRoute(route, ctx) {
-  await swapFragment(route.fragment);
-  const module = await import(route.module);
+  const [html, module] = await Promise.all([
+    readFragment(route.fragment),
+    import(route.module),
+  ]);
+  applyFragment(html);
   current = { moduleUrl: route.module, module };
   await module.mount?.(outlet(), ctx);
 }

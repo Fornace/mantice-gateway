@@ -23,14 +23,20 @@ const SIGNALS = {
   },
 };
 
+function attrValue(value) {
+  return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+    ? CSS.escape(String(value))
+    : String(value).replace(/["\\]/g, '\\$&');
+}
+
 function deploymentNode(id) {
-  return [...document.querySelectorAll('[data-deployment-card]')]
-    .find(node => node.dataset.deploymentCard === id) || null;
+  if (!id) return null;
+  return document.querySelector(`[data-deployment-card="${attrValue(id)}"]`);
 }
 
 function groupNode(group) {
-  return [...document.querySelectorAll('[data-execution-group]')]
-    .find(node => node.dataset.executionGroup === group) || null;
+  if (!group) return null;
+  return document.querySelector(`[data-execution-group="${attrValue(group)}"]`);
 }
 
 function routeSelectorNode(group) {
@@ -38,8 +44,7 @@ function routeSelectorNode(group) {
   const route = state.routes.find(item => item.name === group)
     || state.routes.find(item => item.target === group);
   if (!route) return null;
-  return [...document.querySelectorAll('[data-select-route]')]
-    .find(node => node.dataset.selectRoute === route.name) || null;
+  return document.querySelector(`[data-select-route="${attrValue(route.name)}"]`);
 }
 
 function relevantGroups() {

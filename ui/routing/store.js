@@ -28,8 +28,10 @@ export const state = {
   speed: 1,
   nextSequence: 0,
   events: [],
+  eventSequences: new Set(),
   queuedEvents: [],
   requests: new Map(),
+  activeRequests: new Map(),
   streamErrors: 0,
   metrics: { active: 0, success: 0, errors: 0, failovers: 0, lag: null },
 };
@@ -84,6 +86,34 @@ export function selectedGroup(config = currentConfig()) {
 
 export function routeAutoOptimize(config = currentConfig()) {
   return Boolean(selectedGroup(config)?.auto_optimize);
+}
+
+let providersIndexRef = null;
+let providersById = new Map();
+let circuitsIndexRef = null;
+let circuitsByDeployment = new Map();
+let circuitsByProviderModel = new Map();
+
+function providerIndex(providers) {
+  if (providersIndexRef === providers) return providersById;
+  providersIndexRef = providers;
+  providersById = new Map();
+  for (const p of providers || []) providersById.set(p.id, p);
+  return providersById;
+}
+
+function circuitIndexes() {
+  if (circuitsIndexRef === state.circuits) return;
+  circuitsIndexRef = state.circuits;
+  circuitsByDeployment = new Map();
+  circuitsByProviderModel = new Map();
+  for (const circuit of state.circuits) {
+    for (const id of circuit.deployment_ids || []) {
+      if (!circuitsByDeployment.has(id)) circuitsByDeployment.set(id, circuit);
+    }
+    const key = `${circuit.provider_id}\0${circuit.upstream_model}`;
+    if (!circuitsByProviderModel.has(key)) circuitsByProviderModel.set(key, circuit);
+  }
 }
 
 export function groupDeployments(group, config = currentConfig()) {
@@ -149,7 +179,7 @@ export function modelFacts(deployment, cardEntry, rangeEntry) {
 }
 
 export function providerFor(deployment) {
-  const configured = currentConfig()?.providers?.find(provider => provider.id === deployment.provider_id);
+  const configured = providerIndex(currentConfig()?.providers).get(deployment.provider_id);
   const runtime = state.providers.get(deployment.provider_id);
   if (!configured && !runtime) return null;
   const merged = { ...configured, ...runtime };
@@ -160,10 +190,9 @@ export function providerFor(deployment) {
 }
 
 export function circuitFor(deployment) {
-  const circuit = state.circuits.find(circuit =>
-    (circuit.deployment_ids || []).includes(deployment.id)
-    || (circuit.provider_id === deployment.provider_id
-      && circuit.upstream_model === deployment.upstream_model));
+  circuitIndexes();
+  const circuit = circuitsByDeployment.get(deployment.id)
+    || circuitsByProviderModel.get(`${deployment.provider_id}\0${deployment.upstream_model}`);
   if (circuit?.state === 'open' && circuitRemaining(circuit) === 0) {
     return { ...circuit, state: 'probe_ready' };
   }
@@ -364,5 +393,8 @@ export function validateDraft() {
 
 export function appendEvent(event) {
   state.events.push(event);
-  if (state.events.length > EVENT_LIMIT) state.events.splice(0, state.events.length - EVENT_LIMIT);
+  if (state.events.length > EVENT_LIMIT) {
+    const removed = state.events.splice(0, state.events.length - EVENT_LIMIT);
+    for (const item of removed) state.eventSequences.delete(item.sequence);
+  }
 }

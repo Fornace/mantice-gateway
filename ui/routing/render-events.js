@@ -20,6 +20,24 @@ function eventSummary(event) {
   return `${destination} · ${event.kind}`;
 }
 
+const VISIBLE_EVENT_LIMIT = 160;
+let lastEventRender = {
+  list: null, scope: null, outcome: null, route: null, count: -1, lastSeq: null, selected: null,
+};
+
+function eventListItem(event) {
+  return element('li', { 'data-render-key': `event:${event.sequence}` }, eventRow(event));
+}
+
+function updateSelectedEventRow(list, previous, next) {
+  if (previous !== null && previous !== undefined) {
+    list.querySelector(`[data-select-event="${previous}"]`)?.classList.remove('active');
+  }
+  if (next !== null && next !== undefined) {
+    list.querySelector(`[data-select-event="${next}"]`)?.classList.add('active');
+  }
+}
+
 export function renderEvents() {
   const list = byId('eventList');
   if (!list) return;
@@ -29,10 +47,11 @@ export function renderEvents() {
 
   let filtered = state.events;
   if (scope === 'selected' && currentRoute) {
+    const aliases = state.routing?.aliases;
     filtered = filtered.filter(event =>
       event.group === currentRoute
-      || (state.routing?.aliases && state.routing.aliases[event.group] === currentRoute)
-      || (state.routing?.aliases && state.routing.aliases[currentRoute] === event.group)
+      || (aliases && aliases[event.group] === currentRoute)
+      || (aliases && aliases[currentRoute] === event.group)
     );
   }
   if (outcome === 'errors') {
@@ -46,20 +65,62 @@ export function renderEvents() {
   const badge = byId('eventCountBadge');
   if (badge) badge.textContent = `${filtered.length}`;
 
-  const visible = filtered.slice(-160).reverse();
-  renderInto(list, output => {
-    if (!visible.length) {
-      output.append(element('li', { className: 'empty-copy', text: 'No matching events.' }));
+  const lastSeq = filtered.length ? filtered[filtered.length - 1].sequence : null;
+  const sameView = lastEventRender.list === list
+    && lastEventRender.scope === scope
+    && lastEventRender.outcome === outcome
+    && lastEventRender.route === currentRoute;
+
+  if (sameView && lastEventRender.count === filtered.length && lastEventRender.lastSeq === lastSeq) {
+    if (lastEventRender.selected !== state.selectedEvent) {
+      updateSelectedEventRow(list, lastEventRender.selected, state.selectedEvent);
+      lastEventRender.selected = state.selectedEvent;
+    }
+    return;
+  }
+
+  const canPrepend = sameView
+    && lastEventRender.lastSeq !== null
+    && lastSeq !== null
+    && lastSeq > lastEventRender.lastSeq
+    && list.firstElementChild?.getAttribute('data-render-key') === `event:${lastEventRender.lastSeq}`;
+
+  if (canPrepend) {
+    const additions = [];
+    for (let i = filtered.length - 1; i >= 0; i--) {
+      if (filtered[i].sequence <= lastEventRender.lastSeq) break;
+      additions.push(filtered[i]);
+      if (additions.length >= VISIBLE_EVENT_LIMIT) break;
+    }
+    if (additions.length && additions.length < VISIBLE_EVENT_LIMIT) {
+      const frag = document.createDocumentFragment();
+      for (const event of additions) frag.append(eventListItem(event));
+      list.prepend(frag);
+      while (list.children.length > VISIBLE_EVENT_LIMIT) list.lastElementChild?.remove();
+      if (lastEventRender.selected !== state.selectedEvent) {
+        updateSelectedEventRow(list, lastEventRender.selected, state.selectedEvent);
+      }
+      lastEventRender = {
+        list, scope, outcome, route: currentRoute,
+        count: filtered.length, lastSeq, selected: state.selectedEvent,
+      };
+      if (byId('followEvents')?.checked) list.scrollTop = 0;
       return;
     }
-    visible.forEach(event => output.append(element('li', {
-      'data-render-key': `event:${event.sequence}`,
-    }, eventRow(event))));
-  });
+  }
 
-  list.querySelectorAll('[data-select-event]').forEach(row => {
-    row.classList.toggle('active', row.dataset.selectEvent === String(state.selectedEvent));
-  });
+  const visible = filtered.slice(-VISIBLE_EVENT_LIMIT).reverse();
+  const frag = document.createDocumentFragment();
+  if (!visible.length) {
+    frag.append(element('li', { className: 'empty-copy', text: 'No matching events.' }));
+  } else {
+    for (const event of visible) frag.append(eventListItem(event));
+  }
+  list.replaceChildren(frag);
+  lastEventRender = {
+    list, scope, outcome, route: currentRoute,
+    count: filtered.length, lastSeq, selected: state.selectedEvent,
+  };
   if (byId('followEvents')?.checked) list.scrollTop = 0;
 }
 

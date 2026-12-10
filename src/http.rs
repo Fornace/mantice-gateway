@@ -307,17 +307,31 @@ fn continue_if_expected(
 }
 
 pub fn write_response(stream: &mut TcpStream, response: HttpResponse) -> Result<(), String> {
-    let mut header = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n",
-        response.status,
-        status_reason(response.status),
-        response.content_type,
-        response.body.len()
-    );
+    let bodyless = response.status == 304;
+    let mut header = if bodyless {
+        format!(
+            "HTTP/1.1 {} {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n",
+            response.status,
+            status_reason(response.status),
+        )
+    } else {
+        format!(
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n",
+            response.status,
+            status_reason(response.status),
+            response.content_type,
+            response.body.len()
+        )
+    };
     for (name, value) in response.headers {
         header.push_str(&format!("{name}: {value}\r\n"));
     }
     header.push_str("\r\n");
+    if bodyless {
+        return stream
+            .write_all(header.as_bytes())
+            .map_err(|error| error.to_string());
+    }
     // Keep small errors in one write. A header-only first packet followed by
     // immediate close can otherwise lose the body when unread input resets TCP.
     if response.body.len() <= 16 * 1024 {
@@ -337,6 +351,7 @@ pub fn status_reason(status: u16) -> &'static str {
         201 => "Created",
         302 => "Found",
         303 => "See Other",
+        304 => "Not Modified",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
