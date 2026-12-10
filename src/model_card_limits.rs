@@ -17,7 +17,7 @@ pub(crate) fn known_model_profile(model: &str) -> Option<BuiltinModelProfile> {
             (400_000, 128_000, 8_192, true, false, true)
         } else if model.starts_with("o1") || model.starts_with("o3") || model.starts_with("o4") {
             (200_000, 100_000, 8_192, true, false, false)
-        } else if model.starts_with("claude-haiku-5-5") {
+        } else if model.starts_with("claude-haiku-5-5") || model.starts_with("claude-fable-5") {
             (1_000_000, 128_000, 4_096, true, false, true)
         } else if model.starts_with("claude-") {
             (200_000, 64_000, 4_096, false, true, false)

@@ -176,7 +176,10 @@ fn native_anthropic_body_prepares_direct_with_protections() {
         .map(|(_, value)| value.as_str())
         .collect();
     assert_eq!(betas.len(), 1);
-    assert_eq!(betas[0], "oauth-2025-04-20,context-1m-2025-08-07");
+    assert_eq!(
+        betas[0],
+        format!("{ANTHROPIC_CLI_BETA},context-1m-2025-08-07")
+    );
 }
 
 #[test]

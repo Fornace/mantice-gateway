@@ -1,9 +1,13 @@
 use crate::*;
 
 /// Subscription OAuth requests must carry Claude Code's billing marker as the
-/// first system block; Anthropic rejects `sk-ant-oat` inference without it.
+/// first system block; Anthropic gates subscription inference on it.
 pub const ANTHROPIC_OAUTH_BILLING_SYSTEM: &str =
-    "x-anthropic-billing-header: cc_version=2.1.295.8a8; cc_entrypoint=sdk-cli;";
+    "x-anthropic-billing-header: cc_version=2.1.340.3b0; cc_entrypoint=sdk-cli;";
+
+/// Client identity and beta list matching local Claude Code CLI 2.1.340 traffic.
+pub const ANTHROPIC_CLI_USER_AGENT: &str = "claude-cli/2.1.340 (external, sdk-cli)";
+pub const ANTHROPIC_CLI_BETA: &str = "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,effort-2025-11-24,context-management-2025-06-27,prompt-caching-scope-2026-01-05";
 
 pub fn anthropic_credential_key(config: &ProviderConfig) -> Option<String> {
     credential_string(&config.credential, "api_key")

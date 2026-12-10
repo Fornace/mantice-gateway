@@ -209,9 +209,14 @@ mod cache_tests {
             .as_bytes(),
         )
         .unwrap();
-        let prepared =
-            prepare_anthropic(&config, ClientShape::OpenAiChat, "claude-sonnet-4-5", &body)
-                .unwrap();
+        let prepared = prepare_anthropic(
+            &config,
+            ClientShape::OpenAiChat,
+            "claude-sonnet-4-5",
+            &body,
+            None,
+        )
+        .unwrap();
         let limits = UpstreamHttpLimits::new(16_384);
         let mut readings = Vec::new();
         for _ in 0..2 {

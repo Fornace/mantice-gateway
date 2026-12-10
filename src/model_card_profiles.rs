@@ -22,6 +22,23 @@ pub(crate) fn reasoning_profile(model: &str) -> Json {
             ("effort_parameter", Json::string("output_config.effort")),
         ]);
     }
+    if model.starts_with("claude-fable-5") {
+        return object([
+            ("mode", Json::string("always_on")),
+            ("default_enabled", Json::Bool(true)),
+            ("default_effort", Json::string("medium")),
+            (
+                "efforts",
+                Json::Array(
+                    ["low", "medium", "high", "xhigh", "max"]
+                        .into_iter()
+                        .map(Json::string)
+                        .collect(),
+                ),
+            ),
+            ("effort_parameter", Json::string("output_config.effort")),
+        ]);
+    }
     if model.starts_with("gpt-6-astra") {
         return object([
             ("mode", Json::string("always_on")),

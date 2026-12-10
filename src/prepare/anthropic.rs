@@ -12,14 +12,21 @@ pub(crate) fn native_anthropic(prepared: &PreparedRequest, shape: ClientShape) -
     prepared.direct && prepared.provider_shape == "anthropic" && shape == ClientShape::Anthropic
 }
 
-/// Prepend the Claude Code billing marker as the first system block. Anthropic
-/// gates subscription OAuth inference on this marker, not on transport
-/// fingerprints: plain curl with the marker passes where the CLI-lookalike
-/// headers alone are rejected with a bare 429.
+/// Prepend the Claude Code billing marker as the first system block unless one
+/// is already present.
 fn inject_billing_system(body: &mut Json, marker: &str) {
     let Json::Object(fields) = body else {
         return;
     };
+    if let Some(Json::Array(items)) = fields.get("system")
+        && items
+            .first()
+            .and_then(|block| block.get("text"))
+            .and_then(Json::as_str)
+            .is_some_and(|text| text.starts_with("x-anthropic-billing-header:"))
+    {
+        return;
+    }
     let block = object([
         ("type", Json::string("text")),
         ("text", Json::string(marker)),
@@ -41,11 +48,137 @@ fn inject_billing_system(body: &mut Json, marker: &str) {
     fields.insert("system".to_string(), system);
 }
 
+fn uuid_v4_from_hex(hex: &str) -> String {
+    let h = &hex[..32];
+    let variant_nibble = match u8::from_str_radix(&h[16..17], 16).unwrap_or(0) & 0x03 {
+        0 => '8',
+        1 => '9',
+        2 => 'a',
+        _ => 'b',
+    };
+    format!(
+        "{}-{}-4{}-{}{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[13..16],
+        variant_nibble,
+        &h[17..20],
+        &h[20..32]
+    )
+}
+
+fn cli_session_id(session_key: Option<&str>) -> Result<String, String> {
+    let digest = match session_key.map(str::trim).filter(|key| !key.is_empty()) {
+        Some(key) => sha256_hex(format!("claude-cli-session:{key}").as_bytes()),
+        None => sha256_hex(crate::secure_random::secret()?.as_bytes()),
+    };
+    Ok(uuid_v4_from_hex(&digest))
+}
+
+fn cli_device_id(config: &ProviderConfig) -> String {
+    sha256_hex(format!("claude-cli-device:{}", config.id).as_bytes())
+}
+
+fn inject_cli_metadata(body: &mut Json, config: &ProviderConfig, session_id: &str) {
+    let Json::Object(fields) = body else {
+        return;
+    };
+    let already_set = fields
+        .get("metadata")
+        .and_then(|meta| meta.get("user_id"))
+        .and_then(Json::as_str)
+        .is_some_and(|value| !value.trim().is_empty());
+    if already_set {
+        return;
+    }
+    let account_uuid = config
+        .credential
+        .get("anthropic_account_id")
+        .and_then(Json::as_str)
+        .unwrap_or("");
+    let user_id = object([
+        ("device_id", Json::string(cli_device_id(config))),
+        ("account_uuid", Json::string(account_uuid)),
+        ("session_id", Json::string(session_id)),
+    ])
+    .encode();
+    match fields.get_mut("metadata") {
+        Some(Json::Object(meta)) => {
+            meta.insert("user_id".to_string(), Json::string(user_id));
+        }
+        None | Some(Json::Null) => {
+            fields.insert(
+                "metadata".to_string(),
+                object([("user_id", Json::string(user_id))]),
+            );
+        }
+        _ => {}
+    }
+}
+
+fn apply_claude_cli_headers(headers: &mut Vec<(String, String)>, session_id: &str) {
+    let mut betas: Vec<String> = ANTHROPIC_CLI_BETA
+        .split(',')
+        .map(|token| token.to_string())
+        .collect();
+    headers.retain(|(name, value)| {
+        if name.eq_ignore_ascii_case("anthropic-beta") {
+            for token in value.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                if !betas.iter().any(|existing| existing == token) {
+                    betas.push(token.to_string());
+                }
+            }
+            return false;
+        }
+        true
+    });
+    let stainless_os = if cfg!(target_os = "macos") {
+        "MacOS"
+    } else {
+        "Linux"
+    };
+    let stainless_arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    headers.push(("Accept".to_string(), "application/json".to_string()));
+    headers.push(("anthropic-beta".to_string(), betas.join(",")));
+    headers.push((
+        "anthropic-dangerous-direct-browser-access".to_string(),
+        "true".to_string(),
+    ));
+    headers.push((
+        "User-Agent".to_string(),
+        ANTHROPIC_CLI_USER_AGENT.to_string(),
+    ));
+    headers.push(("x-app".to_string(), "cli".to_string()));
+    headers.push((
+        "X-Claude-Code-Session-Id".to_string(),
+        session_id.to_string(),
+    ));
+    headers.push(("X-Stainless-Arch".to_string(), stainless_arch.to_string()));
+    headers.push(("X-Stainless-Lang".to_string(), "js".to_string()));
+    headers.push(("X-Stainless-OS".to_string(), stainless_os.to_string()));
+    headers.push((
+        "X-Stainless-Package-Version".to_string(),
+        "0.128.0".to_string(),
+    ));
+    headers.push(("X-Stainless-Retry-Count".to_string(), "0".to_string()));
+    headers.push(("X-Stainless-Runtime".to_string(), "node".to_string()));
+    headers.push((
+        "X-Stainless-Runtime-Version".to_string(),
+        "v26.12.1".to_string(),
+    ));
+    headers.push(("X-Stainless-Timeout".to_string(), "600".to_string()));
+}
+
 pub(crate) fn prepare_anthropic(
     config: &ProviderConfig,
     shape: ClientShape,
     model: &str,
     body: &Json,
+    session_key: Option<&str>,
 ) -> Result<PreparedRequest, String> {
     let base_url = resolved_provider_base_url(config)?;
     let direct = shape == ClientShape::Anthropic;
@@ -77,13 +210,27 @@ pub(crate) fn prepare_anthropic(
         ("anthropic-version".to_string(), "2023-06-01".to_string()),
     ];
     let oauth = anthropic_oauth_credential(config);
-    if oauth {
+    let session_id = if oauth {
+        Some(cli_session_id(session_key)?)
+    } else {
+        None
+    };
+    if let Some(session_id) = session_id.as_deref() {
         inject_billing_system(&mut output, ANTHROPIC_OAUTH_BILLING_SYSTEM);
+        inject_cli_metadata(&mut output, config, session_id);
     }
     apply_cache_breakpoints(&mut output, !direct);
     apply_provider_auth(config, &mut headers)?;
+    if let Some(session_id) = session_id.as_deref() {
+        apply_claude_cli_headers(&mut headers, session_id);
+    }
+    let url = if oauth {
+        format!("{}/v1/messages?beta=true", base_url.trim_end_matches('/'))
+    } else {
+        format!("{}/v1/messages", base_url.trim_end_matches('/'))
+    };
     Ok(PreparedRequest {
-        url: format!("{}/v1/messages", base_url.trim_end_matches('/')),
+        url,
         method: "POST".to_string(),
         headers,
         body: output.encode().into_bytes(),
@@ -128,9 +275,11 @@ mod tests {
             ClientShape::Anthropic,
             "claude-sonnet-4-5",
             &body,
+            Some("sess-test-1"),
         )
         .unwrap();
         assert!(prepared.direct);
+        assert!(prepared.url.ends_with("/v1/messages?beta=true"));
         let wire = Json::parse(&prepared.body).unwrap();
         let system = wire.get("system").and_then(Json::as_array).unwrap();
         assert_eq!(system.len(), 2);
@@ -140,23 +289,41 @@ mod tests {
         );
         assert!(system[0].get("cache_control").is_none());
         assert!(system[1].get("cache_control").is_some());
-        // OAuth beta header present exactly once.
+        // OAuth beta header present exactly once with CLI betas.
         let betas: Vec<&str> = prepared
             .headers
             .iter()
             .filter(|(name, _)| name.eq_ignore_ascii_case("anthropic-beta"))
             .map(|(_, value)| value.as_str())
             .collect();
-        assert_eq!(betas, vec!["oauth-2025-04-20"]);
+        assert_eq!(betas, vec![ANTHROPIC_CLI_BETA]);
+        assert!(prepared.headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("user-agent") && value == ANTHROPIC_CLI_USER_AGENT
+        }));
+        assert!(
+            prepared
+                .headers
+                .iter()
+                .any(|(name, value)| name == "x-app" && value == "cli")
+        );
+        assert!(
+            !prepared
+                .headers
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case("n"))
+        );
     }
 
     /// A federated anthropic account (oauth2_refresh) rides the same OAuth
-    /// lane: bearer auth, beta header, billing marker as first system block.
+    /// lane: bearer auth, CLI headers, beta header, billing marker, metadata.
     #[test]
     fn oauth2_refresh_anthropic_gets_the_oauth_lane() {
         let config = ProviderConfig {
             auth_kind: "oauth2_refresh".into(),
-            credential: object([("access_token", Json::string("opaque-rotated-token"))]),
+            credential: object([
+                ("access_token", Json::string("opaque-rotated-token")),
+                ("anthropic_account_id", Json::string("acct-uuid-123")),
+            ]),
             ..oauth_config()
         };
         let body = Json::parse(
@@ -164,8 +331,15 @@ mod tests {
         )
         .unwrap();
         assert!(anthropic_oauth_credential(&config));
-        let prepared =
-            prepare_anthropic(&config, ClientShape::Anthropic, "claude-sonnet-4-5", &body).unwrap();
+        let prepared = prepare_anthropic(
+            &config,
+            ClientShape::Anthropic,
+            "claude-sonnet-4-5",
+            &body,
+            Some("sess-1"),
+        )
+        .unwrap();
+        assert!(prepared.url.ends_with("/v1/messages?beta=true"));
         let wire = Json::parse(&prepared.body).unwrap();
         assert_eq!(
             wire.get("system")
@@ -175,13 +349,19 @@ mod tests {
                 .and_then(Json::as_str),
             Some(ANTHROPIC_OAUTH_BILLING_SYSTEM)
         );
+        let user_id = wire
+            .get("metadata")
+            .and_then(|meta| meta.get("user_id"))
+            .and_then(Json::as_str)
+            .expect("metadata.user_id set");
+        assert!(user_id.contains("\"account_uuid\":\"acct-uuid-123\""));
         assert_eq!(
             prepared
                 .headers
                 .iter()
                 .find(|(name, _)| name == "anthropic-beta")
                 .map(|(_, value)| value.as_str()),
-            Some("oauth-2025-04-20")
+            Some(ANTHROPIC_CLI_BETA)
         );
         assert_eq!(
             prepared
@@ -206,10 +386,16 @@ mod tests {
             br#"{"model":"claude-sonnet-4-5","max_tokens":16,"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"f","arguments":"{}"}}]},{"role":"tool","tool_call_id":"c1","content":"ok"}]}"#,
         )
         .unwrap();
-        let prepared =
-            prepare_anthropic(&config, ClientShape::OpenAiChat, "claude-sonnet-4-5", &body)
-                .unwrap();
+        let prepared = prepare_anthropic(
+            &config,
+            ClientShape::OpenAiChat,
+            "claude-sonnet-4-5",
+            &body,
+            None,
+        )
+        .unwrap();
         assert!(!prepared.direct);
+        assert!(prepared.url.ends_with("/v1/messages"));
         let wire = String::from_utf8_lossy(&prepared.body);
         assert!(wire.contains("\"tool_use\""));
         assert!(wire.contains("\"tool_result\""));

@@ -173,6 +173,7 @@ pub(crate) fn strip_unsupported_sampling(body: &mut Json, params: &Json, model: 
     // cards advertise older capabilities or contain only limits.
     // Claude Haiku 5.5 migration guide and Gemini 3.8 API changes, 2026-10-10.
     if family.starts_with("claude-haiku-5-5")
+        || family.starts_with("claude-fable-5")
         || family.starts_with("gemini-3.8-flash")
         || family.starts_with("gemini-4-")
     {

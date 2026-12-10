@@ -4,7 +4,12 @@ use crate::*;
 fn native_effort_model(model: &str) -> bool {
     matches!(
         model,
-        "claude-haiku-5-5" | "claude-opus-5-5" | "claude-sonnet-5-5"
+        "claude-haiku-5-5"
+            | "claude-opus-5-5"
+            | "claude-sonnet-5-5"
+            | "claude-fable-5"
+            | "claude-fable-5-1"
+            | "claude-fable-5-2"
     )
 }
 

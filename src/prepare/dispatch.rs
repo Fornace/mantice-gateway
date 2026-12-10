@@ -73,7 +73,7 @@ pub(crate) fn prepare_request(
         prepare_openai_image(config, shape, model, body)?
     } else {
         match config.kind.as_str() {
-            "anthropic" => prepare_anthropic(config, shape, model, body)?,
+            "anthropic" => prepare_anthropic(config, shape, model, body, session_key)?,
             "gemini" => prepare_gemini(config, shape, model, body)?,
             "bedrock" => prepare_bedrock(config, shape, model, body)?,
             "elevenlabs" => prepare_elevenlabs(config, model, body)?,
