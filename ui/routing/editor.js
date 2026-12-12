@@ -308,7 +308,7 @@ export function bindEditor(signal) {
   byId('deploymentForm').addEventListener('submit', addDeployment, { signal });
   byId('deploymentProvider').addEventListener('change', () => {
     updateDeploymentModels();
-    refreshDeploymentModels().catch(() => {});
+    void refreshDeploymentModels();
   }, { signal });
   byId('deploymentModel').addEventListener('pointerdown', refreshDeploymentModels, { signal });
   byId('deploymentModel').addEventListener('focus', refreshDeploymentModels, { signal });

@@ -6,7 +6,7 @@ import { providerToggle } from '../shared/provider-toggle.js';
 import { byId, element, toast } from './dom.js';
 import { state, currentConfig, selectedRoute, markDirty } from './store.js';
 import { groupTiers, makeRoomForTier, normalizeGroupPriorities } from './priorities.js';
-import { fillModelSelect, providerModelOptions, refreshProviderModels } from './model-catalog.js';
+import { providerModelOptions, refreshProviderModels } from './model-catalog.js';
 
 let pending = null;
 
@@ -45,35 +45,40 @@ export function updateDeploymentModels() {
   const providerId = byId('deploymentProvider').value;
   const provider = currentConfig()?.providers.find(item => item.id === providerId);
   byId('deploymentProviderState').replaceChildren(...(provider ? [providerToggle(provider, state.recovering)] : []));
-  fillModelSuggestions(providerId);
+  const count = fillModelSuggestions(providerId);
   byId('deploymentModel').value = '';
+  byId('deploymentModelStatus').textContent = count ? 'Cached models.' : 'Enter a model ID.';
 }
 
 function fillModelSuggestions(providerId) {
   const models = providerModelOptions(providerId);
   byId('deploymentModelOptions').replaceChildren(
     ...models.map(model => element('option', { value: model })));
-  byId('deploymentModelStatus').textContent = models.length
-    ? 'Cached models suggested. Focus the field to refresh.'
-    : 'Type a model id. Focus the field to refresh suggestions.';
+  return models.length;
 }
 
 export async function refreshDeploymentModels() {
   const providerId = byId('deploymentProvider').value;
-  const field = byId('deploymentModel');
-  if (!providerId || field.dataset.refreshing === 'true') return;
-  field.dataset.refreshing = 'true';
+  const dialog = byId('deploymentDialog');
+  if (!pending || !dialog.open || !providerId || pending.refresh?.providerId === providerId) return;
+  // Keep the successful request for this selection so focusing the field
+  // after choosing a provider doesn't discover the same models twice.
+  // An older request may still finish after a switch, close, or reopen.
+  const refresh = { providerId };
+  pending.refresh = refresh;
   byId('deploymentModelStatus').textContent = 'Refreshing models…';
+  let failure;
   try {
     await refreshProviderModels(providerId);
-    fillModelSuggestions(providerId);
-    byId('deploymentModelStatus').textContent = 'Models refreshed.';
   } catch (error) {
-    fillModelSuggestions(providerId);
-    byId('deploymentModelStatus').textContent = `Refresh failed (${error.message}). Cached models remain.`;
-  } finally {
-    delete field.dataset.refreshing;
+    failure = error;
   }
+  if (pending?.refresh !== refresh || !dialog.isConnected || !dialog.open) return;
+  if (failure) pending.refresh = null;
+  const count = fillModelSuggestions(providerId);
+  byId('deploymentModelStatus').textContent = failure
+    ? `Refresh failed: ${failure.message}. ${count ? 'Showing cached models.' : 'Enter a model ID.'}`
+    : 'Models refreshed.';
 }
 
 function renderPosition(group, selected) {
@@ -99,7 +104,7 @@ export function showDeploymentDialog(target = null) {
   const route = selectedRoute();
   const group = target?.group || route?.target;
   if (!group) return;
-  pending = target ? { ...target } : { group };
+  pending = { group };
   const select = byId('deploymentProvider');
   select.replaceChildren();
   for (const provider of currentConfig()?.providers || []) {
