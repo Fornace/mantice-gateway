@@ -53,7 +53,8 @@ export async function deleteCurrentRoute() {
   const parts = [];
   if (deps.deployments.length) parts.push(`${deps.deployments.length} destination${deps.deployments.length === 1 ? '' : 's'}`);
   if (deps.aliases.length) parts.push(`${deps.aliases.length} alias${deps.aliases.length === 1 ? '' : 'es'}`);
-  if (deps.fallbackRefs.length) parts.push(`${deps.fallbackRefs.length} fallback reference${deps.fallbackRefs.length === 1 ? '' : 's'}`);
+  const fallbackRefs = deps.fallbackSources.length + deps.fallbackParents.length;
+  if (fallbackRefs) parts.push(`${fallbackRefs} fallback reference${fallbackRefs === 1 ? '' : 's'}`);
   const detail = parts.length
     ? `This also removes ${parts.join(', ')}.`
     : 'No destinations or aliases reference this route.';

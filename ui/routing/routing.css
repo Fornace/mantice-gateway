@@ -36,6 +36,10 @@
   background: var(--danger-soft); border-color: rgb(239 68 68 / 55%); color: var(--danger);
 }
 .routing-page .button.icon-btn { width: 30px; padding: 0; }
+#pauseButton .ic-play,
+#pauseButton[aria-pressed="true"] .ic-pause { display: none; }
+#pauseButton[aria-pressed="true"] .ic-play { display: inline-block; }
+#pauseButton[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .routing-page .button.mini-btn { min-height: 26px; padding: 4px 8px; font-size: 11px; }
 .routing-page .button .icon { width: 14px; height: 14px; flex: none; }
 

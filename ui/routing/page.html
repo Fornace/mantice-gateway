@@ -21,7 +21,7 @@
         <span id="saveState">Live</span>
         <span class="draft-msg" id="draftMessage">All changes live</span>
       </div>
-      <button type="button" class="button icon-btn" id="pauseButton" aria-pressed="false" title="Pause live stream" aria-label="Pause live stream"><i data-icon="pause"></i></button>
+      <button type="button" class="button icon-btn" id="pauseButton" aria-pressed="false" title="Pause live stream" aria-label="Pause live stream"><i data-icon="pause" data-icon-class="icon ic-pause"></i><i data-icon="play" data-icon-class="icon ic-play"></i></button>
       <label class="speed-control" title="Replay speed">
         <select id="speedSelect" aria-label="Replay speed">
           <option value="0.5">0.5x</option>
@@ -125,8 +125,8 @@
               </select>
               <select id="eventOutcomeFilter" class="event-filter-select" aria-label="Event outcome">
                 <option value="all">All</option>
-                <option value="error">Errors</option>
-                <option value="failover">Failovers</option>
+                <option value="errors">Errors</option>
+                <option value="failovers">Failovers</option>
                 <option value="success">Success</option>
               </select>
               <label class="follow-check" title="Auto-scroll on new events">
@@ -152,27 +152,25 @@
   <dialog id="deploymentDialog" class="dialog">
     <form id="deploymentForm" method="dialog">
       <header>
-        <h2>Add destination</h2>
+        <h2>Add destination to <span id="deploymentGroupName">route</span></h2>
         <button type="button" class="icon-close" id="closeDeploymentDialog" aria-label="Close"><i data-icon="x"></i></button>
       </header>
       <p class="dialog-hint">Adds an upstream provider destination directly into the selected stage and priority tier.</p>
       <label>
-        <span>Route stage</span>
-        <select id="deploymentGroup" required></select>
-      </label>
-      <label>
         <span>Provider</span>
         <select id="deploymentProvider" required></select>
       </label>
+      <div id="deploymentProviderState" class="provider-state-line"></div>
       <label>
         <span>Upstream model</span>
-        <input id="deploymentModel" list="deploymentModelList" placeholder="gpt-5, claude-sonnet-4-6, gemini-2.5-pro" required autocomplete="off">
-        <datalist id="deploymentModelList"></datalist>
+        <input id="deploymentModel" list="deploymentModelOptions" aria-describedby="deploymentModelStatus" placeholder="gpt-5, claude-sonnet-4-6, gemini-2.5-pro" required autocomplete="off">
+        <datalist id="deploymentModelOptions"></datalist>
       </label>
+      <p class="dialog-hint" id="deploymentModelStatus" role="status" aria-live="polite">Models refresh when this list opens.</p>
       <div class="form-grid">
         <label>
           <span>Placement</span>
-          <select id="deploymentPosition"></select>
+          <select id="deploymentPosition" required></select>
         </label>
         <label>
           <span>Weight</span>
@@ -182,7 +180,7 @@
       <p class="dialog-hint" id="deploymentPositionNote"></p>
       <footer>
         <button type="button" class="button" id="cancelDeploymentDialog">Cancel</button>
-        <button type="submit" class="button primary">Add destination</button>
+        <button type="submit" class="button primary" id="confirmDeployment">Add destination</button>
       </footer>
     </form>
   </dialog>

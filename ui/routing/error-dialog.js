@@ -104,7 +104,8 @@ export function showCircuitDetails(deploymentId) {
   byId('errorDetailsDialog')?.showModal();
 }
 
-export function bindErrorDialog() {
-  byId('closeErrorDetailsDialog')?.addEventListener('click', () => byId('errorDetailsDialog')?.close());
-  byId('dismissErrorDetailsDialog')?.addEventListener('click', () => byId('errorDetailsDialog')?.close());
+export function bindErrorDialog(signal) {
+  const close = () => byId('errorDetailsDialog')?.close();
+  byId('closeErrorDetailsDialog')?.addEventListener('click', close, { signal });
+  byId('dismissErrorDetailsDialog')?.addEventListener('click', close, { signal });
 }

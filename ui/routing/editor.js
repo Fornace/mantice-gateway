@@ -300,18 +300,18 @@ async function refreshInlineModelPicker(select, button) {
 }
 
 export function bindEditor(signal) {
-  bindErrorDialog();
+  bindErrorDialog(signal);
   document.addEventListener('click', handleClick, { signal });
   document.addEventListener('change', handleChange, { signal });
   document.addEventListener('keydown', handleKeyboard, { signal });
   document.addEventListener('mantice:save-requested', requestRoutingSave, { signal });
-  byId('deploymentForm').addEventListener('submit', addDeployment);
+  byId('deploymentForm').addEventListener('submit', addDeployment, { signal });
   byId('deploymentProvider').addEventListener('change', () => {
     updateDeploymentModels();
     refreshDeploymentModels().catch(() => {});
-  });
-  byId('deploymentModel').addEventListener('pointerdown', refreshDeploymentModels);
-  byId('deploymentModel').addEventListener('focus', refreshDeploymentModels);
+  }, { signal });
+  byId('deploymentModel').addEventListener('pointerdown', refreshDeploymentModels, { signal });
+  byId('deploymentModel').addEventListener('focus', refreshDeploymentModels, { signal });
   window.addEventListener('beforeunload', event => {
     if (!state.dirty && !state.saving) return;
     event.preventDefault();
