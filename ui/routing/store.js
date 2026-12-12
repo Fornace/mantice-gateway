@@ -375,10 +375,6 @@ export function createCoalescingSaveQueue(worker) {
       pending = true;
       void drain();
     },
-    enqueue() {
-      this.request();
-      return this.whenIdle();
-    },
     hasPending: () => pending,
     whenIdle() {
       if (!active && !pending) return Promise.resolve();

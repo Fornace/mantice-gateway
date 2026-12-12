@@ -99,10 +99,6 @@ async function publishLatest() {
 
 const saveQueue = createCoalescingSaveQueue(publishLatest);
 
-export function queueRoutingSave() {
-  return saveQueue.enqueue();
-}
-
 export function requestRoutingSave() {
   saveQueue.request();
 }
@@ -111,8 +107,10 @@ export function requestRoutingSave() {
    Rejects when the publish was refused, so form flows never mistake a
    discarded change for a saved one. */
 export async function publishDraft() {
+  // markDirty dispatches save-requested synchronously. Wait for that save
+  // rather than queuing the same mutation a second time.
   markDirty();
-  await queueRoutingSave();
+  await saveQueue.whenIdle();
   if (state.saveStatus === 'error' || state.saveStatus === 'conflict') {
     throw new Error(state.saveMessage);
   }
