@@ -21,6 +21,8 @@ pub(crate) fn known_model_profile(model: &str) -> Option<BuiltinModelProfile> {
             (1_000_000, 128_000, 4_096, true, false, true)
         } else if model.starts_with("claude-") {
             (200_000, 64_000, 4_096, false, true, false)
+        } else if model == "gemini-nano-banana-3" {
+            (131_072, 65_536, 4_096, true, true, true)
         } else if model == "gemini-nano-banana-2.1" {
             (131_072, 32_768, 4_096, true, true, true)
         } else if model.starts_with("gemini-3-pro-image") {

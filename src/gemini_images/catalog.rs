@@ -10,6 +10,9 @@ pub(crate) fn catalog_fields(model: &str) -> Json {
     if model != contract::Model::NanoBanana21 {
         parameters.retain(|p| !matches!(*p, "max_output_tokens" | "max_input_tokens"));
     }
+    if !model.supports_background() {
+        parameters.retain(|p| *p != "background");
+    }
     if !model.levels().is_empty() {
         parameters.push("reasoning_effort");
     }
@@ -18,33 +21,22 @@ pub(crate) fn catalog_fields(model: &str) -> Json {
         .filter(|(ratio, _, _)| model.supports_ratio(ratio))
         .map(|(ratio, _, _)| *ratio)
         .collect();
-    object([
+    let mut fields = vec![
         ("supported_parameters", strings(&parameters)),
         ("sizes", strings(model.sizes())),
         ("size_auto", Json::Bool(true)),
         (
             "size_dimensions",
             Json::Array(
-                contract::DIMENSIONS
-                    .iter()
-                    .filter(|(ratio, _, _)| model.supports_ratio(ratio))
-                    .flat_map(|(ratio, width, height)| {
-                        [("1K", 1), ("2K", 2), ("4K", 4)]
-                            .into_iter()
-                            .map(move |(tier, factor)| {
-                                object([
-                                    (
-                                        "size",
-                                        Json::string(format!(
-                                            "{}x{}",
-                                            width * factor,
-                                            height * factor
-                                        )),
-                                    ),
-                                    ("aspect_ratio", Json::string(*ratio)),
-                                    ("image_size", Json::string(tier)),
-                                ])
-                            })
+                model
+                    .size_entries()
+                    .into_iter()
+                    .map(|(ratio, tier, width, height)| {
+                        object([
+                            ("size", Json::string(format!("{width}x{height}"))),
+                            ("aspect_ratio", Json::string(ratio)),
+                            ("image_size", Json::string(tier)),
+                        ])
                     })
                     .collect(),
             ),
@@ -59,7 +51,7 @@ pub(crate) fn catalog_fields(model: &str) -> Json {
                 &["includeThoughts", "thinkingLevel"]
             }),
         ),
-        ("output_formats", strings(&["jpeg"])),
+        ("output_formats", strings(model.output_formats())),
         ("response_formats", strings(&["b64_json"])),
         ("n", Json::Array(vec![Json::number(1)])),
         ("image_count_guaranteed", Json::Bool(false)),
@@ -69,7 +61,11 @@ pub(crate) fn catalog_fields(model: &str) -> Json {
         ("image_edit", Json::Bool(true)),
         ("min_edit_reference_images", Json::number(1)),
         ("mask", Json::Bool(false)),
-    ])
+    ];
+    if model.supports_background() {
+        fields.push(("backgrounds", strings(&["auto", "transparent", "opaque"])));
+    }
+    object(fields)
 }
 
 fn strings(values: &[&str]) -> Json {

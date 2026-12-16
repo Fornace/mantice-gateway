@@ -5,6 +5,7 @@ pub(super) const PARAMETERS: &[&str] = &[
     "n",
     "size",
     "aspect_ratio",
+    "background",
     "thinking",
     "extra_body",
     "image_urls",
@@ -62,14 +63,35 @@ pub(super) fn generation_config(model: contract::Model, body: &Json) -> Result<J
         generation.insert("imageConfig".into(), image);
     }
     if let Some(format) = body.get("output_format") {
-        if format.as_str() != Some("jpeg") {
-            return Err("Gemini image output_format supports only documented jpeg encoding".into());
+        let format = format
+            .as_str()
+            .ok_or("Gemini image output_format must be a string")?;
+        if !model.output_formats().contains(&format) {
+            return Err(format!(
+                "Gemini image output_format supports only documented {} encoding",
+                model.output_formats().join(" or ")
+            ));
         }
+        if format == "jpeg"
+            && body
+                .get("background")
+                .and_then(Json::as_str)
+                .is_some_and(|bg| bg.eq_ignore_ascii_case("transparent"))
+        {
+            return Err(
+                "Gemini transparent background cannot be combined with jpeg output_format".into(),
+            );
+        }
+        let mime = match format {
+            "jpeg" => "IMAGE_JPEG",
+            "png" => "IMAGE_PNG",
+            _ => unreachable!(),
+        };
         // The native API documents ImageResponseFormat.MimeType. ImageConfig
         // has no encoding/compression fields; responseMimeType is for text.
         generation.insert(
             "responseFormat".into(),
-            object([("image", object([("mimeType", Json::string("IMAGE_JPEG"))]))]),
+            object([("image", object([("mimeType", Json::string(mime))]))]),
         );
     }
     Ok(Json::Object(generation))
@@ -77,6 +99,23 @@ pub(super) fn generation_config(model: contract::Model, body: &Json) -> Result<J
 
 fn image_config(model: contract::Model, body: &Json) -> Result<Option<Json>, String> {
     let mut image = Json::object();
+    if let Some(background) = body.get("background") {
+        if !model.supports_background() {
+            return Err(
+                "Gemini background transparency is documented only for gemini-nano-banana-3".into(),
+            );
+        }
+        let background = background
+            .as_str()
+            .ok_or("Gemini background must be a string")?;
+        let mapped = match background.to_ascii_lowercase().as_str() {
+            "auto" => "AUTO",
+            "transparent" => "TRANSPARENT",
+            "opaque" => "OPAQUE",
+            _ => return Err(format!("unsupported Gemini model background: {background}")),
+        };
+        image.insert("background".into(), Json::string(mapped));
+    }
     if let Some(aspect) = body.get("aspect_ratio") {
         let aspect = aspect
             .as_str()
@@ -92,7 +131,10 @@ fn image_config(model: contract::Model, body: &Json) -> Result<Option<Json>, Str
             image.insert("imageSize".into(), Json::string(size));
         } else if size != "auto" {
             let (aspect, tier) = model.dimensions(size).ok_or_else(|| {
-                format!("unsupported Gemini model size {size}; use 1K, 2K, 4K or exact documented dimensions")
+                format!(
+                    "unsupported Gemini model size {size}; use {} or exact documented dimensions",
+                    model.sizes().join(", ")
+                )
             })?;
             if let Some(explicit) = image.get("aspectRatio")
                 && explicit.as_str() != Some(aspect)

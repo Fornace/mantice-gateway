@@ -53,7 +53,7 @@ fn normalized_effort(model: &str, effort: &str) -> String {
     } else if !supports_gemini_xhigh(model)
         && (model.starts_with("gemini-3.")
             || model.starts_with("gemini-4")
-            || model == "gemini-nano-banana-2.1")
+            || matches!(model, "gemini-nano-banana-2.1" | "gemini-nano-banana-3"))
         && matches!(effort.as_str(), "max" | "xhigh")
     {
         "high".into()

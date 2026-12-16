@@ -74,11 +74,11 @@ pub(crate) fn reasoning_profile(model: &str) -> Json {
             ("mode_parameter", Json::string("reasoning.mode")),
         ]);
     }
-    if model == "gemini-nano-banana-2.1"
+    if matches!(model, "gemini-nano-banana-3" | "gemini-nano-banana-2.1")
         || model.starts_with("gemini-3.1-flash-image")
         || model.starts_with("gemini-3.1-flash-lite-image")
     {
-        let banana = model == "gemini-nano-banana-2.1";
+        let banana = matches!(model, "gemini-nano-banana-3" | "gemini-nano-banana-2.1");
         let levels = if banana {
             vec!["minimal", "medium", "high"]
         } else {
