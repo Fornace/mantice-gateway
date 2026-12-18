@@ -4,6 +4,7 @@
    points at a group. Availability is independent of the configured enabled bit. */
 import { element, toast } from '../routing/dom.js';
 import { iconSvg } from './icons.js';
+import { wrapFilterSelect } from './filter-select.js';
 import { createAlias, createGroup, updateAlias, updateGroup } from '../routing/mutations.js';
 
 const MODES = ['chat', 'image', 'video', 'audio', 'embeddings', 'hybrid'];
@@ -146,7 +147,8 @@ export function openAliasForm({ getDraft, alias = null, defaultTarget = '', save
   }
   const current = editing ? draft.aliases?.[alias] : defaultTarget;
   target.value = enabledGroups.some(group => group.name === current) ? current : enabledGroups[0]?.name || '';
-  const body = [field('Name', name), field('Target route', target)];
+  const targetControl = wrapFilterSelect(target, { mono: true, placeholder: 'Filter routes...', emptyText: 'No matching routes' });
+  const body = [field('Name', name), field('Target route', targetControl)];
   if (!enabledGroups.length) {
     body.push(element('p', { className: 'muted', text: 'Enable a route first.' }));
   }
@@ -172,7 +174,8 @@ export function openAliasForm({ getDraft, alias = null, defaultTarget = '', save
       delete form.dataset.busy;
     }
   });
-  (editing ? target : name).focus();
+  const targetFocus = targetControl.querySelector?.('.fs-trigger') || target;
+  (editing ? targetFocus : name).focus();
   return pending;
 }
 

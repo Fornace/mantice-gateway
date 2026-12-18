@@ -8,6 +8,7 @@ import {
 import { suggestionForRoute } from './suggestions.js';
 import { healthLabel, healthClock } from './render-chain.js';
 import { stageTiers } from './render-tier.js';
+import { wrapFilterSelect } from '../shared/filter-select.js';
 
 const QUARANTINE_FALLBACK = 'No upstream reason was recorded.';
 
@@ -190,7 +191,12 @@ function buildFallbackControls(controls, route) {
       element('h3', { text: 'Extend chain' }),
     ]),
     element('div', { className: 'fallback-add' }, [
-      select,
+      wrapFilterSelect(select, {
+        compact: true,
+        mono: true,
+        placeholder: 'Filter routes...',
+        emptyText: 'No matching routes',
+      }),
       button('Add', { className: 'button', id: 'addFallback', disabled: state.recovering }),
     ]),
   );

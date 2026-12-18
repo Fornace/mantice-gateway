@@ -1,11 +1,14 @@
 import { byId, clear, element, toast } from './dom.js';
 import { state, markDirty } from './store.js';
 import { providerToggle } from '../shared/provider-toggle.js';
+import { bindFilterInput, syncFilterSelect } from '../shared/filter-select.js';
+import { providerModelOptions, refreshProviderModels } from './model-catalog.js';
 import { updateDeployment } from './mutations.js';
 import { configuredEffort, isCursorGrok, setGrokTierByEffort, setThinkingEffort, thinkingOptions } from './reasoning.js';
 
 let editingId = '';
 let editingSnapshot = '';
+let editModelCombo = null;
 
 function renderProviderState() {
   const provider = state.draft?.providers.find(item => item.id === byId('editDeploymentProvider').value);
@@ -85,14 +88,22 @@ export function openDeploymentEditor(id, providerId = null) {
     providers.append(option(provider.id, `${provider.name || provider.id}${provider.enabled ? '' : ' (disabled)'}`));
   }
   providers.value = selectedProvider;
+  syncFilterSelect(providers, { mono: false, placeholder: 'Filter providers...', emptyText: 'No matching providers' });
   renderProviderState();
   const groups = clear(byId('editDeploymentGroup'));
   for (const group of state.draft.model_groups) {
     groups.append(option(group.name, `${group.name}${group.enabled ? '' : ' (disabled)'}`));
   }
   groups.value = deployment.model_group;
+  syncFilterSelect(groups, { mono: true, placeholder: 'Filter routes...', emptyText: 'No matching routes' });
   byId('editDeploymentModel').value = selectedProvider === deployment.provider_id
     ? deployment.upstream_model : '';
+  editModelCombo = bindFilterInput(
+    byId('editDeploymentModel'),
+    () => providerModelOptions(byId('editDeploymentProvider').value, byId('editDeploymentModel').value.trim()),
+    { mono: true, emptyText: 'No cached models' },
+  );
+  void refreshProviderModels(selectedProvider).then(() => editModelCombo?.refresh()).catch(() => {});
   byId('editDeploymentPriority').value = String(deployment.priority);
   byId('editDeploymentWeight').value = String(deployment.weight);
   byId('editDeploymentEnabled').checked = deployment.enabled;
@@ -156,6 +167,9 @@ export function bindDeploymentEditor(signal) {
   byId('editDeploymentProvider').addEventListener('change', () => {
     renderProviderState();
     byId('editDeploymentModel').value = '';
+    editModelCombo?.refresh();
+    const pid = byId('editDeploymentProvider').value;
+    if (pid) void refreshProviderModels(pid).then(() => editModelCombo?.refresh()).catch(() => {});
     byId('editDeploymentModel').focus();
   }, { signal });
 }

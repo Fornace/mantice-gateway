@@ -1,5 +1,6 @@
 import { apiCatalog, apiLabel, fetchProbe, inferredSupport, mergeSupport, recommendedFormat, runProbe, waitForProbe } from './capabilities.js';
 import { chatSpec, execute, responseText } from './transport.js';
+import { syncFilterSelect } from '../shared/filter-select.js';
 
 const $ = id => document.getElementById(id);
 const state = { messages: [], cards: null, support: {}, probe: null, busy: false };
@@ -66,6 +67,7 @@ async function loadPublicModels() {
   const selected = $('chatModel').value;
   $('chatModel').innerHTML = (body.data || []).map(row => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.id)}</option>`).join('');
   if ([...$('chatModel').options].some(option => option.value === selected)) $('chatModel').value = selected;
+  syncFilterSelect($('chatModel'), { mono: true, placeholder: 'Filter models...', emptyText: 'No matching models' });
   await loadCapabilities();
 }
 

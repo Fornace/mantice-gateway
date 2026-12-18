@@ -3,6 +3,7 @@ import {
   rerunUrl, resultText, shouldPoll,
 } from './model.js';
 import { changeSort, filterRows, pageRows, pagerHtml, sortRows } from '../shared/data-table.js';
+import { syncFilterSelect } from '../shared/filter-select.js';
 
 const $ = id => document.getElementById(id);
 const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -33,6 +34,7 @@ async function loadModels() {
   const select = $('model');
   if (!select) return;
   select.innerHTML = (body.data || []).map(row => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.id)}</option>`).join('');
+  syncFilterSelect(select, { mono: true, placeholder: 'Filter models...', emptyText: 'No matching models' });
 }
 
 function rowActions(run) {

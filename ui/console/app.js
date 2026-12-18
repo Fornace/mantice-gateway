@@ -2,6 +2,7 @@ import { providerToggle, setProviderEnabled } from '../shared/provider-toggle.js
 import { providerHealth } from './provider-health.js';
 import { iconSvg } from '../shared/icons.js';
 import { changeSort, filterRows, pageRows, pagerHtml, sortRows } from '../shared/data-table.js';
+import { syncFilterSelect } from '../shared/filter-select.js';
 import { externalPlugin, mountPlugins } from './plugins.js';
 
 const app={stats:null,providers:[],models:[],routing:null,discovery:[],adapters:[],connected:false,authenticated:false,username:'',buildId:null};
@@ -168,6 +169,7 @@ function renderSelectors(){
   const providerSelect=byId('providerSelect');const selectedProvider=providerSelect.value;
   providerSelect.innerHTML='<option value="">Auto route</option>'+app.providers.filter(provider=>provider.enabled).map(provider=>`<option value="${escapeHtml(provider.id)}">${escapeHtml(provider.name)} · ${escapeHtml(provider.protocol)}</option>`).join('');
   if([...providerSelect.options].some(option=>option.value===selectedProvider))providerSelect.value=selectedProvider;
+  syncFilterSelect(providerSelect, { mono: false, placeholder: 'Filter providers...', emptyText: 'No matching providers' });
   renderModelSelect();renderProviderConfig();
 }
 function getModelProviderGroup(option){
@@ -209,7 +211,9 @@ function renderModelSelect(){
     const optsHtml=groups[groupName].map(option=>`<option value="${escapeHtml(option.id)}">${escapeHtml(option.id)}${option.provider?` · ${escapeHtml(option.provider)}`:''}</option>`).join('');
     return `<optgroup label="${escapeHtml(groupName)}">${optsHtml}</optgroup>`;
   }).join('');
-  if([...select.options].some(option=>option.value===selected))select.value=selected;renderPreview();
+  if([...select.options].some(option=>option.value===selected))select.value=selected;
+  syncFilterSelect(select, { mono: true, placeholder: 'Filter models...', emptyText: 'No matching models' });
+  renderPreview();
 }
 function renderProviderConfig(){
   const provider=app.providers.find(item=>item.id===byId('providerSelect').value);const element=byId('providerConfig');

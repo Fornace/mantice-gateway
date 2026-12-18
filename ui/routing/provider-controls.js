@@ -1,6 +1,7 @@
 import { api, toast, notice } from './dom.js';
 import { state, emit, restoreRoutingSnapshot } from './store.js';
 import { providerToggle, setProviderEnabled } from '../shared/provider-toggle.js';
+import { syncFilterSelect } from '../shared/filter-select.js';
 
 async function toggleProvider(event, signal) {
   const control = event.target.closest('[data-toggle-provider]');
@@ -42,9 +43,12 @@ export function bindProviderControls(signal) {
   signal.addEventListener('abort', () => { state.recovering = false; }, { once: true });
   // Open dialogs survive routing renders. Keep their account controls current.
   document.addEventListener('mantice:render', () => {
-    for (const option of document.querySelectorAll('dialog[open] #deploymentProvider option, dialog[open] #editDeploymentProvider option')) {
-      const provider = state.draft?.providers.find(item => item.id === option.value);
-      if (provider) option.textContent = `${provider.name || provider.id}${provider.enabled ? '' : ' (disabled)'}`;
+    for (const select of document.querySelectorAll('dialog[open] #deploymentProvider, dialog[open] #editDeploymentProvider')) {
+      for (const option of select.options) {
+        const provider = state.draft?.providers.find(item => item.id === option.value);
+        if (provider) option.textContent = `${provider.name || provider.id}${provider.enabled ? '' : ' (disabled)'}`;
+      }
+      syncFilterSelect(select);
     }
     for (const control of document.querySelectorAll('dialog[open] [data-toggle-provider]')) {
       const provider = state.draft?.providers.find(item => item.id === control.dataset.toggleProvider);

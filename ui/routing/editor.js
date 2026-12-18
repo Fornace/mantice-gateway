@@ -171,7 +171,7 @@ function inspectDeployment(id) {
 }
 
 function handleClick(event) {
-  if (event.target.closest('select, input, label')) return;
+  if (event.target.closest('select, input, label, .fs-wrap, .fs-popover')) return;
   const target = event.target.closest('button, [data-inspect-deployment]');
   if (!target) return;
   if (target.dataset.selectRoute) return selectRoute(target.dataset.selectRoute);

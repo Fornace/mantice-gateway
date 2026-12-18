@@ -4,6 +4,7 @@
 import { api, element } from './dom.js';
 import { state } from './store.js';
 import { cursorGrokSuggestions } from './reasoning.js';
+import { syncFilterSelect } from '../shared/filter-select.js';
 
 const inflight = new Map();
 
@@ -62,6 +63,7 @@ export function fillModelSelect(select, providerId, current = '', placeholder = 
   }
   for (const model of models) select.append(element('option', { value: model, text: model }));
   select.value = current && models.includes(current) ? current : placeholder ? '' : models[0] || '';
+  if (select.parentElement?.classList?.contains('fs-wrap')) syncFilterSelect(select);
 }
 
 export async function refreshModelSelect(select, providerId, placeholder = false) {

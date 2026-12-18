@@ -12,6 +12,7 @@ import {
 import { formatKpiLatency, formatSuccess } from './suggestions.js';
 import { configuredEffort, thinkingOptions } from './reasoning.js';
 import { fillModelSelect } from './model-catalog.js';
+import { wrapFilterSelect } from '../shared/filter-select.js';
 
 const QUARANTINE_FALLBACK = 'No upstream reason was recorded.';
 
@@ -106,7 +107,13 @@ function providerSelect(deployment, blocked) {
     select.append(element('option', { value: provider.id, text: provider.name || provider.id }));
   }
   select.value = deployment.provider_id;
-  return select;
+  return wrapFilterSelect(select, {
+    compact: true,
+    mono: false,
+    placeholder: 'Filter providers...',
+    emptyText: 'No matching providers',
+    className: 'provider-filter',
+  });
 }
 
 /* Inline upstream-model editor backed by the provider's cached discovery
@@ -121,7 +128,12 @@ function modelCell(deployment, blocked) {
   });
   fillModelSelect(select, deployment.provider_id, deployment.upstream_model);
   return element('span', { className: 'cell model' }, [
-    select,
+    wrapFilterSelect(select, {
+      compact: true,
+      mono: true,
+      placeholder: 'Filter models...',
+      emptyText: 'No matching models',
+    }),
     iconButton('rotate', 'refresh-model', deployment.id, `Refresh models from ${deployment.provider_id}`, blocked, 'refresh'),
   ]);
 }

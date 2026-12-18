@@ -1,13 +1,16 @@
 import { byId, element, toast } from './dom.js';
 import { state, markDirty } from './store.js';
 import { providerModelOptions, refreshProviderModels } from './model-catalog.js';
+import { bindFilterInput } from '../shared/filter-select.js';
 
 let pending = null;
+let switchCombo = null;
 
 function fillModels(providerId) {
   const models = providerModelOptions(providerId);
-  byId('switchProviderModels').replaceChildren(
+  byId('switchProviderModels')?.replaceChildren(
     ...models.map(model => element('option', { value: model })));
+  switchCombo?.refresh();
   return models.length;
 }
 
@@ -21,7 +24,12 @@ export async function openProviderSwitch(id, providerId) {
   const field = byId('switchProviderModel');
   byId('switchProviderName').value = provider.name || provider.id;
   field.value = '';
-  field.placeholder = 'Choose a model';
+  field.placeholder = 'Filter or enter a model ID';
+  switchCombo = bindFilterInput(
+    field,
+    () => providerModelOptions(pending?.providerId || providerId),
+    { mono: true, emptyText: 'No cached models' },
+  );
   fillModels(providerId);
   byId('switchProviderStatus').textContent = 'Refreshing models…';
   byId('switchProviderDialog').showModal();

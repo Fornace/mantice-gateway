@@ -3,12 +3,14 @@
      join:<priority>  → run in parallel with an existing tier
      tier:<index>     → become a new tier at that position, pushing later tiers back */
 import { providerToggle } from '../shared/provider-toggle.js';
+import { bindFilterInput, syncFilterSelect } from '../shared/filter-select.js';
 import { byId, element, toast } from './dom.js';
 import { state, currentConfig, selectedRoute, markDirty } from './store.js';
 import { groupTiers, makeRoomForTier, normalizeGroupPriorities } from './priorities.js';
 import { providerModelOptions, refreshProviderModels } from './model-catalog.js';
 
 let pending = null;
+let modelCombo = null;
 
 function positionOptions(group) {
   const tiers = groupTiers(state.draft, group);
@@ -52,8 +54,9 @@ export function updateDeploymentModels() {
 
 function fillModelSuggestions(providerId) {
   const models = providerModelOptions(providerId);
-  byId('deploymentModelOptions').replaceChildren(
+  byId('deploymentModelOptions')?.replaceChildren(
     ...models.map(model => element('option', { value: model })));
+  modelCombo?.refresh();
   return models.length;
 }
 
@@ -110,6 +113,12 @@ export function showDeploymentDialog(target = null) {
   for (const provider of currentConfig()?.providers || []) {
     select.append(element('option', { value: provider.id, text: `${provider.name || provider.id}${provider.enabled ? '' : ' (disabled)'}` }));
   }
+  syncFilterSelect(select, { mono: false, placeholder: 'Filter providers...', emptyText: 'No matching providers' });
+  modelCombo = bindFilterInput(
+    byId('deploymentModel'),
+    () => providerModelOptions(byId('deploymentProvider').value),
+    { mono: true, emptyText: 'No cached models' },
+  );
   updateDeploymentModels();
   renderPosition(group, target ? `${target.mode}:${target.value}` : null);
   byId('deploymentWeight').value = '1';
@@ -120,6 +129,7 @@ export function showDeploymentDialog(target = null) {
 
 export function closeDeploymentDialog() {
   pending = null;
+  modelCombo?.close();
   byId('deploymentDialog').close();
 }
 
