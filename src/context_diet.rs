@@ -51,7 +51,7 @@ fn reduce(body: &mut Json) -> Option<DietReport> {
     if body.get("messages").is_some() && body.get("input").is_some() {
         return None;
     }
-    let before_len = body.encode().len();
+    let before_len = body.encoded_len();
     let snapshot = body.clone();
     let mut report = DietReport {
         tokens_before: body_tokens(body),
@@ -66,7 +66,7 @@ fn reduce(body: &mut Json) -> Option<DietReport> {
         return None;
     };
     history::reduce(messages, key == "input", &mut report);
-    let after_len = body.encode().len();
+    let after_len = body.encoded_len();
     if after_len >= before_len {
         *body = snapshot;
         return None;

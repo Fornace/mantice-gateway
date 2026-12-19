@@ -2,7 +2,7 @@
 use super::*;
 
 impl Json {
-    pub(super) fn encoded_len(&self) -> usize {
+    pub(crate) fn encoded_len(&self) -> usize {
         match self {
             Self::Null | Self::Bool(true) => 4,
             Self::Bool(false) => 5,

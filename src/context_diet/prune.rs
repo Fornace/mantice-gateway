@@ -5,7 +5,7 @@ const RESULT: &str = "[Mantice: historical tool result stripped for context reco
 const ASSISTANT: &str = "[Mantice: historical assistant text stripped for context recovery. Consult the original request or saved transcript if available.]";
 
 fn shorter(value: &mut Json, marker: &str) -> bool {
-    if value.encode().len() <= marker.len() + 2 {
+    if value.encoded_len() <= marker.len() + 2 {
         return false;
     }
     *value = Json::string(marker);
@@ -28,7 +28,7 @@ pub(super) fn responses_user_result(message: &mut Json, report: &mut DietReport)
             ("text", Json::string(RESULT)),
         ])]);
         if matches!(content, Json::String(_) | Json::Array(_))
-            && content.encode().len() > replacement.encode().len()
+            && content.encoded_len() > replacement.encoded_len()
         {
             *content = replacement;
             report.results_clipped += 1;

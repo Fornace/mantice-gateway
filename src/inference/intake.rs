@@ -161,8 +161,9 @@ pub(super) fn intake<'a>(
         HttpResponse::error(400, error)
     })?;
     let client_shape = helpers::client_shape(path).expect("validated shape");
-    let input_tokens = body
+    let input_tokens = native_body
         .as_ref()
+        .or(body.as_ref())
         .map(estimate_json_tokens)
         .unwrap_or_else(|| estimate_tokens(&request.body));
     let Some((session_key, plan)) = prepare::affinity_and_candidates(

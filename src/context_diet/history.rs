@@ -9,40 +9,63 @@ fn kind(value: &Json) -> &str {
     value.get("type").and_then(Json::as_str).unwrap_or("")
 }
 
-/// Pi emits image-bearing tool results and hydrated media inspections as
-/// synthetic user envelopes because OpenAI chat/responses lack inline tool
-/// image roles. They are not human turns for boundary() and, when older than
-/// the retained window during emergency recovery, may be replaced with a marker.
-fn synthetic_tool_result(value: &Json) -> bool {
+fn user_parts_with_image(value: &Json) -> Option<&[Json]> {
     if role(value) != "user" {
-        return false;
+        return None;
     }
-    let Some(parts) = value.get("content").and_then(Json::as_array) else {
-        return false;
-    };
+    let parts = value.get("content").and_then(Json::as_array)?;
     let has_image = parts.iter().any(|part| {
         matches!(
             part.get("type").and_then(Json::as_str),
             Some("image_url" | "input_image" | "image")
         )
     });
-    if !has_image {
-        return false;
-    }
-    parts.first().is_some_and(|part| {
+    has_image.then_some(parts)
+}
+
+fn first_text_part(parts: &[Json]) -> Option<&str> {
+    parts.first().and_then(|part| {
         matches!(
             part.get("type").and_then(Json::as_str),
             Some("text" | "input_text")
-        ) && part.get("text").and_then(Json::as_str).is_some_and(|text| {
-            text == "Attached image(s) from tool result:"
-                || text.starts_with("Explicit inspection ")
-        })
+        )
+        .then(|| part.get("text").and_then(Json::as_str))
+        .flatten()
     })
+}
+
+/// Pi emits image-bearing historical tool results as this exact synthetic user
+/// envelope because OpenAI chat/responses lack inline tool image roles. It is
+/// not a human turn and may be replaced with the historical-result marker.
+fn synthetic_tool_result(value: &Json) -> bool {
+    user_parts_with_image(value)
+        .and_then(first_text_part)
+        .is_some_and(|text| text == "Attached image(s) from tool result:")
+}
+
+/// Pi hydrates only currently active media inspections as user envelopes
+/// (`Explicit inspection <inspectionId> <assetId>. {...}`). Because they can be
+/// anchored at the turn where they opened, they are not human turns for
+/// boundary(), AND must never be stripped as historical tool results while live.
+fn active_explicit_inspection(value: &Json) -> bool {
+    user_parts_with_image(value)
+        .and_then(first_text_part)
+        .is_some_and(|text| {
+            let Some(rest) = text.strip_prefix("Explicit inspection ") else {
+                return false;
+            };
+            let mut words = rest.splitn(3, ' ');
+            let (Some(id), Some(asset), Some(tail)) = (words.next(), words.next(), words.next())
+            else {
+                return false;
+            };
+            !id.is_empty() && asset.ends_with('.') && tail.starts_with('{')
+        })
 }
 
 /// Anthropic carries tool results in user-role envelopes, not human turns.
 fn human_turn(value: &Json) -> bool {
-    if role(value) != "user" || synthetic_tool_result(value) {
+    if role(value) != "user" || synthetic_tool_result(value) || active_explicit_inspection(value) {
         return false;
     }
     !value
