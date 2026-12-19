@@ -121,9 +121,7 @@ impl Reports {
                 reported |= usage_from_json(value).is_some();
             });
         }
-        let request_input_estimate = body
-            .map(|value| estimate_tokens(value.encode().as_bytes()))
-            .unwrap_or(0);
+        let request_input_estimate = body.map(estimate_json_tokens).unwrap_or(0);
         // A rejected request and its error text are not consumed tokens.
         // Keep the request-size estimate separately from upstream usage.
         let usage = if !success && !reported {

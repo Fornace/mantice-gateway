@@ -6,6 +6,8 @@ use crate::*;
 
 mod history;
 mod prune;
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct DietReport {
@@ -33,7 +35,7 @@ results_clipped={};assistant_content_stripped={};tool_pairs_removed={}",
 }
 
 fn body_tokens(body: &Json) -> u64 {
-    estimate_tokens(body.encode().as_bytes())
+    estimate_json_tokens(body)
 }
 
 /// Called only with an existing route observation. Estimates are diagnostics,
@@ -49,10 +51,10 @@ fn reduce(body: &mut Json) -> Option<DietReport> {
     if body.get("messages").is_some() && body.get("input").is_some() {
         return None;
     }
-    let before = body.encode();
+    let before_len = body.encode().len();
     let snapshot = body.clone();
     let mut report = DietReport {
-        tokens_before: estimate_tokens(before.as_bytes()),
+        tokens_before: body_tokens(body),
         ..DietReport::default()
     };
     let key = if body.get("messages").is_some() {
@@ -64,12 +66,12 @@ fn reduce(body: &mut Json) -> Option<DietReport> {
         return None;
     };
     history::reduce(messages, key == "input", &mut report);
-    let after = body.encode();
-    if after.len() >= before.len() {
+    let after_len = body.encode().len();
+    if after_len >= before_len {
         *body = snapshot;
         return None;
     }
-    report.tokens_after = estimate_tokens(after.as_bytes());
+    report.tokens_after = body_tokens(body);
     Some(report)
 }
 

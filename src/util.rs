@@ -101,3 +101,110 @@ pub fn format_unix_seconds(timestamp: u64) -> String {
 pub fn estimate_tokens(bytes: &[u8]) -> u64 {
     (bytes.len() as u64).div_ceil(4).max(1)
 }
+
+/// Cap per inline binary/base64 media payload when estimating text-equivalent
+/// input tokens (8,192 bytes ~= 2,048 tokens). Without this cap, a single 3.5 MB
+/// PNG encoded as base64 looks like >1.1M text tokens and triggers false
+/// context-diet truncation before the request even reaches the provider.
+const MEDIA_PAYLOAD_BYTE_CAP: u64 = 8_192;
+
+fn is_base64_data_uri(value: &str) -> bool {
+    value.starts_with("data:")
+        && value
+            .as_bytes()
+            .get(..value.len().min(128))
+            .is_some_and(|prefix| prefix.windows(8).any(|w| w == b";base64,"))
+}
+
+fn is_inline_media_part(fields: &BTreeMap<String, Json>) -> bool {
+    if fields.contains_key("inlineData") || fields.contains_key("inline_data") {
+        return true;
+    }
+    matches!(
+        fields.get("type").and_then(Json::as_str),
+        Some(
+            "input_image"
+                | "image_url"
+                | "image"
+                | "input_audio"
+                | "audio"
+                | "video_url"
+                | "video"
+                | "input_file"
+                | "file"
+                | "document"
+        )
+    )
+}
+
+fn estimate_media_payload_bytes(value: &Json, depth: u8) -> u64 {
+    match value {
+        Json::Null => 4,
+        Json::Bool(true) => 4,
+        Json::Bool(false) => 5,
+        Json::Number(number) => number.len() as u64,
+        Json::String(text) => (text.len() as u64).min(MEDIA_PAYLOAD_BYTE_CAP) + 2,
+        Json::Array(items) => {
+            let mut total = 2u64;
+            for item in items {
+                total = total.saturating_add(estimate_media_payload_bytes(item, depth) + 1);
+            }
+            total
+        }
+        Json::Object(fields) => {
+            let mut total = 2u64;
+            for (key, val) in fields {
+                total = total.saturating_add(key.len() as u64 + 4);
+                let val_bytes = if depth < 2 {
+                    estimate_media_payload_bytes(val, depth + 1)
+                } else {
+                    estimate_json_bytes(val)
+                };
+                total = total.saturating_add(val_bytes);
+            }
+            total
+        }
+    }
+}
+
+fn estimate_json_bytes(value: &Json) -> u64 {
+    match value {
+        Json::Null => 4,
+        Json::Bool(true) => 4,
+        Json::Bool(false) => 5,
+        Json::Number(number) => number.len() as u64,
+        Json::String(text) => {
+            let bytes = if is_base64_data_uri(text) {
+                (text.len() as u64).min(MEDIA_PAYLOAD_BYTE_CAP)
+            } else {
+                text.len() as u64
+            };
+            bytes + 2
+        }
+        Json::Array(items) => {
+            let mut total = 2u64;
+            for item in items {
+                total = total.saturating_add(estimate_json_bytes(item) + 1);
+            }
+            total
+        }
+        Json::Object(fields) => {
+            if is_inline_media_part(fields) {
+                return estimate_media_payload_bytes(value, 0);
+            }
+            let mut total = 2u64;
+            for (key, val) in fields {
+                total = total
+                    .saturating_add(key.len() as u64 + 4)
+                    .saturating_add(estimate_json_bytes(val));
+            }
+            total
+        }
+    }
+}
+
+/// Estimate input tokens directly from a parsed JSON body without allocating a
+/// serialized copy and without counting raw base64 media payloads as text.
+pub fn estimate_json_tokens(value: &Json) -> u64 {
+    estimate_json_bytes(value).div_ceil(4).max(1)
+}

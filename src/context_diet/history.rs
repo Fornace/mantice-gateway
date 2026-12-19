@@ -9,9 +9,10 @@ fn kind(value: &Json) -> &str {
     value.get("type").and_then(Json::as_str).unwrap_or("")
 }
 
-/// Pi emits image-bearing tool results as this exact synthetic user envelope
-/// because OpenAI chat has no `tool` image role. It is not a human turn and may
-/// be replaced with the same historical-result marker as ordinary tool output.
+/// Pi emits image-bearing tool results and hydrated media inspections as
+/// synthetic user envelopes because OpenAI chat/responses lack inline tool
+/// image roles. They are not human turns for boundary() and, when older than
+/// the retained window during emergency recovery, may be replaced with a marker.
 fn synthetic_tool_result(value: &Json) -> bool {
     if role(value) != "user" {
         return false;
@@ -19,14 +20,24 @@ fn synthetic_tool_result(value: &Json) -> bool {
     let Some(parts) = value.get("content").and_then(Json::as_array) else {
         return false;
     };
+    let has_image = parts.iter().any(|part| {
+        matches!(
+            part.get("type").and_then(Json::as_str),
+            Some("image_url" | "input_image" | "image")
+        )
+    });
+    if !has_image {
+        return false;
+    }
     parts.first().is_some_and(|part| {
-        part.get("type").and_then(Json::as_str) == Some("text")
-            && part.get("text").and_then(Json::as_str)
-                == Some("Attached image(s) from tool result:")
-    }) && parts
-        .iter()
-        .skip(1)
-        .any(|part| part.get("type").and_then(Json::as_str) == Some("image_url"))
+        matches!(
+            part.get("type").and_then(Json::as_str),
+            Some("text" | "input_text")
+        ) && part.get("text").and_then(Json::as_str).is_some_and(|text| {
+            text == "Attached image(s) from tool result:"
+                || text.starts_with("Explicit inspection ")
+        })
+    })
 }
 
 /// Anthropic carries tool results in user-role envelopes, not human turns.
@@ -136,7 +147,13 @@ pub(super) fn reduce(messages: &mut Vec<Json>, responses: bool, report: &mut Die
         match role(message) {
             "assistant" => prune::assistant(message, report),
             "tool" | "function" => prune::result(message, "content", report),
-            "user" if synthetic_tool_result(message) => prune::result(message, "content", report),
+            "user" if synthetic_tool_result(message) => {
+                if responses {
+                    prune::responses_user_result(message, report);
+                } else {
+                    prune::result(message, "content", report);
+                }
+            }
             "user" => prune::anthropic_results(message, report),
             _ => {}
         }

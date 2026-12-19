@@ -21,6 +21,21 @@ pub(super) fn result(message: &mut Json, key: &str, report: &mut DietReport) {
     }
 }
 
+pub(super) fn responses_user_result(message: &mut Json, report: &mut DietReport) {
+    if let Some(content) = message.get_mut("content") {
+        let replacement = Json::Array(vec![object([
+            ("type", Json::string("input_text")),
+            ("text", Json::string(RESULT)),
+        ])]);
+        if matches!(content, Json::String(_) | Json::Array(_))
+            && content.encode().len() > replacement.encode().len()
+        {
+            *content = replacement;
+            report.results_clipped += 1;
+        }
+    }
+}
+
 pub(super) fn anthropic_results(message: &mut Json, report: &mut DietReport) {
     let Some(Json::Array(parts)) = message.get_mut("content") else {
         return;
