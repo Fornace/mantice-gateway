@@ -176,6 +176,7 @@ pub(crate) fn strip_unsupported_sampling(body: &mut Json, params: &Json, model: 
         || family.starts_with("claude-fable-5")
         || family.starts_with("gemini-3.8-flash")
         || family.starts_with("gemini-4-")
+        || family.starts_with("gemini-helium")
     {
         if let Json::Object(values) = body {
             for key in ["temperature", "top_p", "top_k"] {

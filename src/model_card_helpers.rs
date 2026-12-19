@@ -24,7 +24,10 @@ pub(crate) fn normalize_family(mut model: &str) -> &str {
 pub fn supports_gemini_xhigh(model: &str) -> bool {
     let lower = model.to_ascii_lowercase();
     let family = normalize_family(&lower);
-    family.starts_with("gemini-4-neon") || family.starts_with("gemini-4-hydrogen")
+    family.starts_with("gemini-4-neon")
+        || family.starts_with("gemini-4-hydrogen")
+        || family.starts_with("gemini-4-helium")
+        || family.starts_with("gemini-helium")
 }
 
 /* Lowercased last path segment: the identity used for card inventory keys and

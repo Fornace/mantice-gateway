@@ -29,7 +29,11 @@ pub(crate) fn known_model_profile(model: &str) -> Option<BuiltinModelProfile> {
             (65_536, 32_768, 4_096, true, true, true)
         } else if model.starts_with("gemini-3.1-flash-lite-image") {
             (128_000, 32_768, 4_096, true, true, true)
-        } else if model.starts_with("gemini-4-neon") || model.starts_with("gemini-4-hydrogen") {
+        } else if model.starts_with("gemini-4-neon")
+            || model.starts_with("gemini-4-hydrogen")
+            || model.starts_with("gemini-4-helium")
+            || model.starts_with("gemini-helium")
+        {
             (1_048_576, 65_536, 4_096, true, false, true)
         } else if model.starts_with("gemini-3.8-flash")
             || model.starts_with("gemini-4-argon")

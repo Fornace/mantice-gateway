@@ -153,10 +153,12 @@ pub fn prepare_gemini_native(
     {
         generation_config.insert("thinkingConfig".into(), thinking.clone());
     } else if (model.to_ascii_lowercase().starts_with("gemini-3.")
-        || model.to_ascii_lowercase().starts_with("gemini-4"))
+        || model.to_ascii_lowercase().starts_with("gemini-4")
+        || model.to_ascii_lowercase().starts_with("gemini-helium"))
         && let Some(effort) = body.get("reasoning_effort").and_then(Json::as_str)
     {
         let level = match effort.to_ascii_lowercase().as_str() {
+            "minimal" => "MINIMAL",
             "low" => "LOW",
             "medium" => "MEDIUM",
             "high" => "HIGH",

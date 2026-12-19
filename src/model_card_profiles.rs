@@ -102,6 +102,27 @@ pub(crate) fn reasoning_profile(model: &str) -> Json {
             ("normalization", Json::string("xhigh/max map to high")),
         ]);
     }
+    if model.starts_with("gemini-4-helium") || model.starts_with("gemini-helium") {
+        return object([
+            ("mode", Json::string("always_on")),
+            ("default_enabled", Json::Bool(true)),
+            ("default_effort", Json::string("high")),
+            (
+                "efforts",
+                Json::Array(
+                    ["minimal", "low", "medium", "high", "xhigh"]
+                        .into_iter()
+                        .map(Json::string)
+                        .collect(),
+                ),
+            ),
+            (
+                "effort_parameter",
+                Json::string("generationConfig.thinkingConfig.thinkingLevel"),
+            ),
+            ("normalization", Json::string("max maps to xhigh")),
+        ]);
+    }
     if model.starts_with("gemini-4-neon") || model.starts_with("gemini-4-hydrogen") {
         return object([
             ("mode", Json::string("always_on")),
