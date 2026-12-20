@@ -114,12 +114,15 @@ pub(crate) fn prepare_openai_multipart(
     content_type: &str,
     body: &[u8],
     model: &str,
+    deployment_params: &Json,
 ) -> Result<PreparedRequest, String> {
     if config.protocol != "openai" {
         return Err("multipart media requests require an OpenAI-compatible provider".to_string());
     }
     let base_url = resolved_provider_base_url(config)?;
     let body = rewrite_multipart_model(body, content_type, model)?;
+    let defaults = multipart_default_fields(deployment_params);
+    let body = inject_missing_multipart_fields(&body, content_type, &defaults)?;
     let mut headers = vec![("Content-Type".to_string(), content_type.to_string())];
     apply_provider_auth(config, &mut headers)?;
     Ok(PreparedRequest {
@@ -137,6 +140,58 @@ pub(crate) fn prepare_openai_multipart(
         provider_shape: "openai".to_string(),
         adapter: None,
     })
+}
+
+/// Scalar upstream options from deployment params safe to inject as multipart
+/// defaults when the caller omitted them (e.g. resolution, thinking_level).
+fn multipart_default_fields(params: &Json) -> Vec<(String, String)> {
+    let Some(overrides) = params.as_object() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (key, value) in overrides {
+        if super::dispatch::retired_deployment_option(key)
+            || super::dispatch::caller_owned_response_option(ClientShape::ImageEdit, key)
+            || is_deployed_cap_key(key)
+            || matches!(
+                key.as_str(),
+                "headers"
+                    | "capabilities"
+                    | "generation_capabilities"
+                    | "defaults"
+                    | "default_reasoning_effort"
+                    | "reasoning_profile"
+                    | "model_card"
+                    | "routing_metadata"
+                    | "systemone"
+                    | "extra_body"
+                    | "mainline_model"
+                    | "model"
+                    | "prompt"
+                    | "image"
+                    | "image[]"
+                    | "images"
+                    | "images[]"
+                    | "mask"
+                    | "require_image_accounting"
+                    | "max_upstream_attempts"
+                    | "require_metering"
+                    | "max_cost_usd"
+            )
+        {
+            continue;
+        }
+        let scalar = match value {
+            Json::String(s) if !s.is_empty() => Some(s.clone()),
+            Json::Bool(b) => Some(b.to_string()),
+            Json::Number(n) => Some(n.to_string()),
+            _ => None,
+        };
+        if let Some(text) = scalar {
+            out.push((key.clone(), text));
+        }
+    }
+    out
 }
 
 /// Only api.openai.com documents prompt_cache_key; other OpenAI-compatible

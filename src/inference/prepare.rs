@@ -322,6 +322,7 @@ pub(super) fn for_candidate(input: CandidateRequest<'_>) -> Result<PreparedReque
         content_type,
         input.request_body,
         input.model,
+        &input.candidate.deployment.config.params,
     )?;
     let adapter = provider_adapters::for_model(&input.candidate.provider, input.model);
     provider_adapters::adapt_multipart_request(&mut prepared.body, &adapter);

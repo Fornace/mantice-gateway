@@ -64,6 +64,72 @@ pub fn rewrite_multipart_model(
     Ok(rewritten)
 }
 
+/// Append form-data text fields that the caller did not already supply, right
+/// before the closing multipart terminator. Walks parts structurally so binary
+/// payloads cannot confuse boundary matching.
+pub fn inject_missing_multipart_fields(
+    body: &[u8],
+    content_type: &str,
+    defaults: &[(String, String)],
+) -> Result<Vec<u8>, String> {
+    if defaults.is_empty() {
+        return Ok(body.to_vec());
+    }
+    let boundary = multipart_boundary(content_type)?;
+    let delimiter = format!("--{boundary}").into_bytes();
+    let separator = [b"\r\n".as_slice(), delimiter.as_slice()].concat();
+    let mut cursor =
+        find_bytes(body, &delimiter).ok_or_else(|| "invalid multipart body".to_string())?;
+    let mut present = std::collections::BTreeSet::new();
+    let closing_pos = loop {
+        let delimiter_start = cursor;
+        cursor += delimiter.len();
+        if body.get(cursor..cursor + 2) == Some(b"--") {
+            break delimiter_start;
+        }
+        if body.get(cursor..cursor + 2) != Some(b"\r\n") {
+            return Err("invalid multipart delimiter".to_string());
+        }
+        let headers_start = cursor + 2;
+        let headers_length = find_bytes(&body[headers_start..], b"\r\n\r\n")
+            .ok_or_else(|| "invalid multipart headers".to_string())?;
+        let headers_end = headers_start + headers_length;
+        if let Some(name) = multipart_part_name(&body[headers_start..headers_end]) {
+            present.insert(name);
+        }
+        let content_start = headers_end + 4;
+        let content_length = find_bytes(&body[content_start..], &separator)
+            .ok_or_else(|| "unterminated multipart field".to_string())?;
+        cursor = content_start + content_length + 2;
+    };
+    let mut extra = Vec::new();
+    for (name, value) in defaults {
+        if present.contains(name) {
+            continue;
+        }
+        if name.is_empty() || name.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n') {
+            return Err(format!("invalid multipart default field name {name:?}"));
+        }
+        if find_bytes(value.as_bytes(), &delimiter).is_some() {
+            return Err(format!("multipart default {name} contains boundary"));
+        }
+        extra.extend_from_slice(&delimiter);
+        extra.extend_from_slice(b"\r\nContent-Disposition: form-data; name=\"");
+        extra.extend_from_slice(name.as_bytes());
+        extra.extend_from_slice(b"\"\r\n\r\n");
+        extra.extend_from_slice(value.as_bytes());
+        extra.extend_from_slice(b"\r\n");
+    }
+    if extra.is_empty() {
+        return Ok(body.to_vec());
+    }
+    let mut out = Vec::with_capacity(body.len() + extra.len());
+    out.extend_from_slice(&body[..closing_pos]);
+    out.extend_from_slice(&extra);
+    out.extend_from_slice(&body[closing_pos..]);
+    Ok(out)
+}
+
 pub fn multipart_field_range(
     body: &[u8],
     boundary: &str,

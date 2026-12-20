@@ -222,7 +222,7 @@ pub(crate) fn apply_deployment_params(
 
 // The retired UI toggle had no provider billing implementation. Existing
 // registry values are gateway metadata, never an upstream request parameter.
-fn retired_deployment_option(key: &str) -> bool {
+pub(crate) fn retired_deployment_option(key: &str) -> bool {
     if key != "allow_extra_credits" {
         return false;
     }
@@ -232,7 +232,7 @@ fn retired_deployment_option(key: &str) -> bool {
     true
 }
 
-fn caller_owned_response_option(shape: ClientShape, key: &str) -> bool {
+pub(crate) fn caller_owned_response_option(shape: ClientShape, key: &str) -> bool {
     shape == ClientShape::OpenAiResponses
         && matches!(
             key,
